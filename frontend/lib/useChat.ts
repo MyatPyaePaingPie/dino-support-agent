@@ -2,41 +2,113 @@
 
 import { useCallback, useRef, useState } from "react";
 
-export type ChatMessage = { role: "user" | "agent" | "system"; text: string };
-export type Trace = { latency_ms: number; tokens: number; cost_usd: number } | null;
+export type Step = { step: string; detail: string };
 
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export type ChatMessage = {
+  id: number;
+  role: "user" | "agent" | "system";
+  text: string;
+  steps?: Step[]; // agent turns only: the live pipeline steps, kept as a timeline
+};
+
+export type RetrievalHit = {
+  chunk_id: string;
+  title: string;
+  section: string;
+  similarity: number;
+  vector_rank: number | null;
+  keyword_rank: number | null;
+};
+
+export type Retrieval = {
+  decision: "answer" | "clarify" | "escalate";
+  best_similarity: number;
+  thresholds: { answer: number; escalate: number };
+  hits: RetrievalHit[];
+};
+
+export type Trace = {
+  latency_ms: number;
+  tokens: number;
+  tokens_in: number;
+  tokens_out: number;
+  cost_usd: number;
+  model: string | null;
+  fell_back: boolean;
+  fallback_reason: string;
+  outcome: string;
+  reason: string;
+  cited: string[];
+};
+
+/** Everything the observability drawer shows about the latest turn. */
+export type Turn = { question: string; retrieval: Retrieval | null; trace: Trace | null };
+
+let nextId = 0;
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 /**
  * SSE chat hook. POSTs to the FastAPI /chat endpoint and parses the
- * text/event-stream response line by line.
+ * text/event-stream response line by line. Event contract: backend/app/main.py.
  *
- * Event types handled (see backend/app/main.py for the contract):
- *  status -> sets the live step label; token -> appends to the agent reply;
- *  tool   -> appends a tool-call line; trace -> fills the observability
- *  drawer; error -> surfaces the fallback message.
- *
- * TODO (Nov 30): interruption handling. Keep the AbortController in the
- * ref and expose a stop() that aborts the fetch mid-stream; the voice
- * toggle calls stop() when the user starts speaking over the agent.
+ *  status    -> appended to the agent turn's step timeline
+ *  token     -> appended to the agent reply
+ *  retrieval -> drawer: retrieved chunks, scores, gate decision
+ *  trace     -> drawer: latency, tokens, cost, model, outcome, citations
+ *  error     -> shown as a system notice
  */
 export function useChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [status, setStatus] = useState<"idle" | "streaming">("idle");
-  const [step, setStep] = useState<string>("");
-  const [trace, setTrace] = useState<Trace>(null);
+  const [turn, setTurn] = useState<Turn | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const send = useCallback(async (text: string) => {
-    setMessages((prev) => [...prev, { role: "user", text }]);
+    // The agent message exists from the start so its step timeline can
+    // fill in before the first answer token arrives.
+    // Addressed by id, not array index: state updaters run later, and an
+    // index captured now could point at the wrong message by then.
+    const agentId = ++nextId;
+    setMessages((prev) => [
+      ...prev,
+      { id: ++nextId, role: "user", text },
+      { id: agentId, role: "agent", text: "", steps: [] },
+    ]);
+    const updateAgent = (fn: (m: ChatMessage) => ChatMessage) =>
+      setMessages((prev) => prev.map((m) => (m.id === agentId ? fn(m) : m)));
+    const notice = (msg: string) =>
+      setMessages((prev) => [...prev, { id: ++nextId, role: "system", text: msg }]);
+
     setStatus("streaming");
-    setTrace(null);
+    setTurn({ question: text, retrieval: null, trace: null });
 
     const controller = new AbortController();
     abortRef.current = controller;
-    let agentText = "";
-    const agentIndex = { current: -1 };
+
+    const handle = (event: any) => {
+      switch (event.type) {
+        case "status":
+          if (event.step === "done") break; // the trace already marks the end
+          updateAgent((m) => ({
+            ...m,
+            steps: [...(m.steps ?? []), { step: event.step, detail: event.detail }],
+          }));
+          break;
+        case "token":
+          updateAgent((m) => ({ ...m, text: m.text + event.text }));
+          break;
+        case "retrieval":
+          setTurn((t) => (t ? { ...t, retrieval: event as Retrieval } : t));
+          break;
+        case "trace":
+          setTurn((t) => (t ? { ...t, trace: event as Trace } : t));
+          break;
+        case "error":
+          notice(event.message);
+          break;
+      }
+    };
 
     try {
       const res = await fetch(`${API_URL}/chat`, {
@@ -45,58 +117,19 @@ export function useChat() {
         body: JSON.stringify({ message: text }),
         signal: controller.signal,
       });
-      if (!res.ok || !res.body) {
-        throw new Error(`Backend returned ${res.status}`);
-      }
+      if (!res.ok || !res.body) throw new Error(`Backend returned ${res.status}`);
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
-
       const flush = (chunk: string) => {
         buffer += chunk;
         const lines = buffer.split("\n");
         buffer = lines.pop() ?? "";
         for (const line of lines) {
-          if (!line.startsWith("data:")) continue;
-          const event = JSON.parse(line.slice(5).trim());
-          if (event.type === "status") {
-            setStep(event.detail ?? event.step);
-          } else if (event.type === "token") {
-            agentText += event.text;
-            setMessages((prev) => {
-              const next = [...prev];
-              if (agentIndex.current === -1) {
-                next.push({ role: "agent", text: agentText });
-                agentIndex.current = next.length - 1;
-              } else {
-                next[agentIndex.current] = { role: "agent", text: agentText };
-              }
-              return next;
-            });
-          } else if (event.type === "tool") {
-            setMessages((prev) => [
-              ...prev,
-              {
-                role: "system",
-                text: `Tool: ${event.tool} — ${JSON.stringify(event.result)}`,
-              },
-            ]);
-          } else if (event.type === "trace") {
-            setTrace({
-              latency_ms: event.latency_ms,
-              tokens: event.tokens,
-              cost_usd: event.cost_usd,
-            });
-          } else if (event.type === "error") {
-            setMessages((prev) => [
-              ...prev,
-              { role: "system", text: `Fallback: ${event.message}` },
-            ]);
-          }
+          if (line.startsWith("data:")) handle(JSON.parse(line.slice(5).trim()));
         }
       };
-
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -105,17 +138,14 @@ export function useChat() {
       flush(decoder.decode());
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
-        setMessages((prev) => [
-          ...prev,
-          {
-            role: "system",
-            text: "Could not reach the backend. Is it running on port 8000?",
-          },
-        ]);
+        notice("Could not reach the support service. Please try again in a moment.");
       }
     } finally {
+      // Drop an agent bubble that never received any text (for example when
+      // the backend was unreachable), so no empty bubble is left behind.
+      setMessages((prev) =>
+        prev.filter((m) => !(m.id === agentId && !m.text && !(m.steps ?? []).length)));
       setStatus("idle");
-      setStep("");
       abortRef.current = null;
     }
   }, []);
@@ -124,5 +154,5 @@ export function useChat() {
     abortRef.current?.abort();
   }, []);
 
-  return { messages, status, step, trace, send, stop };
+  return { messages, status, turn, send, stop };
 }

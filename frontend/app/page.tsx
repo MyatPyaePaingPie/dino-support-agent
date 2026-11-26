@@ -6,7 +6,7 @@ import VoiceToggle from "../components/VoiceToggle";
 import ObservabilityDrawer from "../components/ObservabilityDrawer";
 
 export default function ChatPage() {
-  const { messages, status, trace, send } = useChat();
+  const { messages, status, turn, send } = useChat();
   const [input, setInput] = useState("");
 
   const submit = (e: React.FormEvent) => {
@@ -20,7 +20,7 @@ export default function ChatPage() {
     <main className="container">
       <h1>Dino Deliveries Support</h1>
       <p className="subtitle">
-        Streaming chat and live voice, grounded in Dino Deliveries support policies.
+        Streaming chat grounded in Dino Deliveries support policies. Voice input is an early preview.
       </p>
 
       <div className="toolbar">
@@ -41,9 +41,16 @@ export default function ChatPage() {
             refund?&rdquo;
           </div>
         )}
-        {messages.map((m, i) => (
-          <div key={i} className={`msg ${m.role}`}>
-            {m.text}
+        {messages.map((m) => (
+          <div key={m.id} className={`msg ${m.role}`}>
+            {m.steps && m.steps.length > 0 && (
+              <ol className="steps">
+                {m.steps.map((s, j) => (
+                  <li key={j} className={`step-${s.step}`}>{s.detail}</li>
+                ))}
+              </ol>
+            )}
+            {m.text || (status === "streaming" && m.role === "agent" ? "…" : "")}
           </div>
         ))}
       </div>
@@ -60,7 +67,7 @@ export default function ChatPage() {
         </button>
       </form>
 
-      <ObservabilityDrawer trace={trace} />
+      <ObservabilityDrawer turn={turn} />
 
       <footer className="footnote">
         Dino Deliveries is a fictional company, built for a technical

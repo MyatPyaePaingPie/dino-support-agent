@@ -26,3 +26,22 @@ button.secondary { background: #1f2430; }
 .waveform span:nth-child(3) { animation-delay: 0.3s; }
 @keyframes wave { from { height: 4px; } to { height: 18px; } }
 .footnote { margin-top: 28px; color: #6b7280; font-size: 12px; text-align: center; }
+
+/* step timeline inside an agent message */
+.steps { list-style: none; margin: 0 0 10px; padding: 0 0 8px; border-bottom: 1px solid #2c3240; font-size: 12px; color: #8b93a1; white-space: normal; }
+.steps li { padding-left: 14px; position: relative; line-height: 1.6; }
+.steps li::before { content: "•"; position: absolute; left: 2px; color: #4b5563; }
+.steps li.step-escalated { color: #f59e0b; }
+.steps li.step-escalated::before { color: #f59e0b; }
+
+/* observability drawer details */
+.drawer .body dl.grid { display: grid; grid-template-columns: 140px 1fr; gap: 2px 12px; margin: 0 0 12px; }
+.drawer .body dl.grid dd { margin: 0; }
+.drawer .body h3 { font-size: 14px; margin: 14px 0 4px; }
+.muted { color: #8b93a1; }
+.warn { color: #f59e0b; }
+.mono { font-family: ui-monospace, Consolas, monospace; font-size: 11px; }
+table.hits { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.hits th { text-align: left; color: #8b93a1; font-weight: normal; border-bottom: 1px solid #333; padding: 4px 6px; }
+table.hits td { border-bottom: 1px solid #23272f; padding: 4px 6px; vertical-align: top; }
+table.hits tr.cited td { background: #14261c; }
