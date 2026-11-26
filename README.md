@@ -38,3 +38,11 @@ cd frontend
 npm install
 npm run dev                                 # http://localhost:3000
 ```
+
+## Load and evaluate the knowledge base
+
+```bash
+cd backend
+python -m app.seed             # embed new or changed policies into pgvector (idempotent)
+python -m app.eval_retrieval   # retrieval hit@k and confidence-gate outcomes
+```

@@ -33,13 +33,19 @@ LLM_MODEL = os.environ.get("LLM_MODEL", "gpt-4o-mini")
 EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "text-embedding-3-small")
 EMBEDDING_DIM = int(os.environ.get("EMBEDDING_DIM", "1536"))
 
-# RAG confidence policy. Below CONFIDENCE_THRESHOLD the answer is escalated
-# or re-verified instead of being served as-is.
-CONFIDENCE_THRESHOLD = float(os.environ.get("CONFIDENCE_THRESHOLD", "0.55"))
-# Below this, the agent asks a clarifying question instead of guessing.
-SECONDARY_VERIFICATION_THRESHOLD = float(
-    os.environ.get("SECONDARY_VERIFICATION_THRESHOLD", "0.35")
-)
+# RAG confidence gate, on the best cosine similarity between the question and
+# a policy chunk (see rag.gate). Calibrated on data/eval/retrieval.json with
+# `python -m app.eval_retrieval`; rerun it after changing policies or models.
+#   >= RAG_ANSWER_THRESHOLD   answer from the policies
+#   >= RAG_ESCALATE_THRESHOLD ask a clarifying question
+#   below                     out of scope, escalate to a human
+# Measured (text-embedding-3-small, 52 chunks, 2026-11-26): in-scope best
+# similarity 0.405-0.749; out-of-scope 0.100-0.271, plus "do you ship cats
+# and dogs?" at 0.388, which lands in clarify (domain-adjacent, no policy).
+# The 0.40 answer line sits in a narrow 0.388-0.405 gap: the grounding check
+# after generation is the second safety net, not this threshold alone.
+RAG_ANSWER_THRESHOLD = float(os.environ.get("RAG_ANSWER_THRESHOLD", "0.40"))
+RAG_ESCALATE_THRESHOLD = float(os.environ.get("RAG_ESCALATE_THRESHOLD", "0.30"))
 
 API_PORT = int(os.environ.get("API_PORT", "8000"))
 
