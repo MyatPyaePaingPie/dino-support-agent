@@ -16,7 +16,7 @@
     "build": "next build",
     "dev": "next dev",
     "start": "next start",
-    "deploy": "next build && wrangler deploy"
+    "deploy": "next build && npx -y wrangler deploy"
   },
   "version": "0.1.0"
 }

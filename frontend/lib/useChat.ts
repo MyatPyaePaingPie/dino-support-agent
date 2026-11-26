@@ -1,14 +1,22 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-export type Step = { step: string; detail: string };
+export type Channel = "chat" | "voice";
+
+export type Step = {
+  id: string;                 // tool call id, or a generated id for status steps
+  kind: "status" | "tool";
+  detail: string;
+  state: "running" | "ok" | "failed" | "info" | "warn";
+};
 
 export type ChatMessage = {
   id: number;
   role: "user" | "agent" | "system";
   text: string;
-  steps?: Step[]; // agent turns only: the live pipeline steps, kept as a timeline
+  channel?: Channel;          // user turns: typed or spoken
+  steps?: Step[];             // agent turns: the timeline of what the agent did
 };
 
 export type RetrievalHit = {
@@ -27,6 +35,21 @@ export type Retrieval = {
   hits: RetrievalHit[];
 };
 
+export type Span = {
+  kind: "llm" | "tool";
+  name: string;
+  latency_ms: number;
+  model?: string;
+  tokens_in?: number;
+  tokens_out?: number;
+  cost_usd?: number;
+  fell_back?: boolean;
+  note?: string;
+  ok?: boolean;
+  attempts?: number;
+  summary?: string;
+};
+
 export type Trace = {
   latency_ms: number;
   tokens: number;
@@ -37,62 +60,94 @@ export type Trace = {
   fell_back: boolean;
   fallback_reason: string;
   outcome: string;
-  reason: string;
   cited: string[];
+  actions: { action: string; reference: string; amount_usd: number | null }[];
+  tickets: string[];
+  verified_customer_id: string | null;
+  spans: Span[];
 };
 
 /** Everything the observability drawer shows about the latest turn. */
 export type Turn = { question: string; retrieval: Retrieval | null; trace: Trace | null };
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const SESSION_KEY = "dino-support-session";
 let nextId = 0;
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-
 /**
- * SSE chat hook. POSTs to the FastAPI /chat endpoint and parses the
- * text/event-stream response line by line. Event contract: backend/app/main.py.
+ * SSE chat hook: one POST /chat per turn, events parsed line by line.
+ * Event contract: backend/app/main.py.
  *
- *  status    -> appended to the agent turn's step timeline
- *  token     -> appended to the agent reply
- *  retrieval -> drawer: retrieved chunks, scores, gate decision
- *  trace     -> drawer: latency, tokens, cost, model, outcome, citations
- *  error     -> shown as a system notice
+ * The session id is issued by the server (first "session" event) and kept
+ * in sessionStorage, so the agent remembers verification and pending
+ * actions across turns, page reloads, and chat/voice switches in this tab.
  */
 export function useChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [status, setStatus] = useState<"idle" | "streaming">("idle");
   const [turn, setTurn] = useState<Turn | null>(null);
+  const [verified, setVerified] = useState<string | null>(null);
+  const sessionRef = useRef<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  const send = useCallback(async (text: string) => {
-    // The agent message exists from the start so its step timeline can
-    // fill in before the first answer token arrives.
+  // Restore the conversation after a reload: the server is the memory.
+  useEffect(() => {
+    const sid = sessionStorage.getItem(SESSION_KEY);
+    sessionRef.current = sid;
+    if (!sid) return;
+    fetch(`${API_URL}/sessions/${sid}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((t) => {
+        if (!t) return sessionStorage.removeItem(SESSION_KEY);
+        setVerified(t.verified_customer_id);
+        setMessages(t.messages.map((m: { role: string; channel: Channel; content: string }) => ({
+          id: ++nextId, role: m.role === "user" ? "user" : "agent", text: m.content, channel: m.channel,
+        })));
+      })
+      .catch(() => {});
+  }, []);
+
+  const send = useCallback(async (text: string, channel: Channel = "chat") => {
     // Addressed by id, not array index: state updaters run later, and an
     // index captured now could point at the wrong message by then.
     const agentId = ++nextId;
     setMessages((prev) => [
       ...prev,
-      { id: ++nextId, role: "user", text },
+      { id: ++nextId, role: "user", text, channel },
       { id: agentId, role: "agent", text: "", steps: [] },
     ]);
     const updateAgent = (fn: (m: ChatMessage) => ChatMessage) =>
       setMessages((prev) => prev.map((m) => (m.id === agentId ? fn(m) : m)));
+    const addStep = (step: Step) =>
+      updateAgent((m) => ({ ...m, steps: [...(m.steps ?? []), step] }));
     const notice = (msg: string) =>
       setMessages((prev) => [...prev, { id: ++nextId, role: "system", text: msg }]);
 
     setStatus("streaming");
     setTurn({ question: text, retrieval: null, trace: null });
-
     const controller = new AbortController();
     abortRef.current = controller;
 
     const handle = (event: any) => {
       switch (event.type) {
+        case "session":
+          sessionRef.current = event.session_id;
+          sessionStorage.setItem(SESSION_KEY, event.session_id);
+          break;
         case "status":
-          if (event.step === "done") break; // the trace already marks the end
+          // "thinking" steps are noise next to the tool steps; keep the rest.
+          if (event.step === "done" || event.step === "received" || event.step === "thinking") break;
+          addStep({ id: `s${++nextId}`, kind: "status", detail: event.detail,
+                    state: event.step === "fallback" ? "warn" : "info" });
+          break;
+        case "tool_start":
+          addStep({ id: event.id, kind: "tool", detail: event.label, state: "running" });
+          break;
+        case "tool_end":
           updateAgent((m) => ({
             ...m,
-            steps: [...(m.steps ?? []), { step: event.step, detail: event.detail }],
+            steps: (m.steps ?? []).map((s) =>
+              s.id === event.id ? { ...s, detail: event.summary, state: event.ok ? "ok" : "failed" } : s),
           }));
           break;
         case "token":
@@ -103,6 +158,7 @@ export function useChat() {
           break;
         case "trace":
           setTurn((t) => (t ? { ...t, trace: event as Trace } : t));
+          setVerified(event.verified_customer_id ?? null);
           break;
         case "error":
           notice(event.message);
@@ -114,7 +170,7 @@ export function useChat() {
       const res = await fetch(`${API_URL}/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text }),
+        body: JSON.stringify({ message: text, session_id: sessionRef.current, channel }),
         signal: controller.signal,
       });
       if (!res.ok || !res.body) throw new Error(`Backend returned ${res.status}`);
@@ -141,8 +197,7 @@ export function useChat() {
         notice("Could not reach the support service. Please try again in a moment.");
       }
     } finally {
-      // Drop an agent bubble that never received any text (for example when
-      // the backend was unreachable), so no empty bubble is left behind.
+      // No empty agent bubble when nothing arrived (backend unreachable).
       setMessages((prev) =>
         prev.filter((m) => !(m.id === agentId && !m.text && !(m.steps ?? []).length)));
       setStatus("idle");
@@ -150,9 +205,17 @@ export function useChat() {
     }
   }, []);
 
-  const stop = useCallback(() => {
+  const stop = useCallback(() => abortRef.current?.abort(), []);
+
+  /** Forget the session: the next message starts a fresh, unverified one. */
+  const reset = useCallback(() => {
     abortRef.current?.abort();
+    sessionStorage.removeItem(SESSION_KEY);
+    sessionRef.current = null;
+    setMessages([]);
+    setTurn(null);
+    setVerified(null);
   }, []);
 
-  return { messages, status, turn, send, stop };
+  return { messages, status, turn, verified, send, stop, reset };
 }

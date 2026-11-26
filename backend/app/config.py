@@ -37,6 +37,10 @@ OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 LLM_MODEL = os.environ.get("LLM_MODEL", "gpt-5.4-mini")
 LLM_FALLBACK_MODEL = os.environ.get("LLM_FALLBACK_MODEL", "gpt-5.4-nano")
 LLM_REASONING_EFFORT = os.environ.get("LLM_REASONING_EFFORT", "low")
+# The agent loop uses function tools, which Chat Completions only accepts
+# with reasoning_effort "none" on gpt-5.4 models (HTTP 400 otherwise). The
+# grounded-answer call has no tools and keeps LLM_REASONING_EFFORT.
+LLM_AGENT_REASONING_EFFORT = os.environ.get("LLM_AGENT_REASONING_EFFORT", "none")
 LLM_TIMEOUT_S = float(os.environ.get("LLM_TIMEOUT_S", "20"))
 
 EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "text-embedding-3-small")

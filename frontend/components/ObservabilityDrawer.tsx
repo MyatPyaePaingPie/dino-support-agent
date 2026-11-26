@@ -4,17 +4,15 @@ import { useState } from "react";
 import type { Turn } from "../lib/useChat";
 
 const OUTCOME_LABEL: Record<string, string> = {
-  answered: "Answered from policies",
-  clarify: "Asked a clarifying question",
+  answered: "Answered",
   escalated: "Escalated to a human",
   error: "Failed",
 };
 
 /**
- * Collapsible observability drawer for the latest turn: cost and latency,
- * which model answered (and why, if it fell back), the confidence gate, and
- * every retrieved policy chunk with its scores, marking the ones cited.
- * Presentational only; useChat owns the data.
+ * Observability drawer for the latest turn: totals, one span per model
+ * call and tool call (the prompt trace), actions taken, and the policy
+ * chunks retrieved with their scores. Presentational only.
  */
 export default function ObservabilityDrawer({ turn }: { turn: Turn | null }) {
   const [open, setOpen] = useState(false);
@@ -26,58 +24,93 @@ export default function ObservabilityDrawer({ turn }: { turn: Turn | null }) {
     <section className="drawer">
       <header onClick={() => setOpen((o) => !o)}>
         <strong>Observability {open ? "▾" : "▸"}</strong>
-        <span className="status">
+        <span className="muted">
           {trace
-            ? `${trace.latency_ms} ms · ${trace.tokens} tokens · $${trace.cost_usd.toFixed(4)}`
+            ? `${(trace.latency_ms / 1000).toFixed(1)} s · ${trace.tokens} tokens · $${trace.cost_usd.toFixed(4)}`
             : turn ? "running…" : "no requests yet"}
         </span>
       </header>
       {open && (
         <div className="body">
-          {!turn && <p className="status">Send a message to see how the agent answered it.</p>}
+          {!turn && <p className="muted">Send a message to see how the agent handled it.</p>}
 
           {trace && (
             <dl className="grid">
               <dt>Outcome</dt>
-              <dd>
-                {OUTCOME_LABEL[trace.outcome] ?? trace.outcome}
-                {trace.reason && <span className="muted"> ({trace.reason})</span>}
-              </dd>
+              <dd>{OUTCOME_LABEL[trace.outcome] ?? trace.outcome}</dd>
               <dt>Model</dt>
               <dd>
-                {trace.model ?? "none (no model call needed)"}
-                {trace.fell_back && (
-                  <span className="warn"> fallback: primary failed ({trace.fallback_reason})</span>
-                )}
+                {trace.model ?? "none"}
+                {trace.fell_back && <span className="warn"> (fallback: {trace.fallback_reason})</span>}
               </dd>
-              <dt>Latency</dt>
-              <dd>{trace.latency_ms} ms</dd>
-              <dt>Tokens</dt>
-              <dd>{trace.tokens_in} in · {trace.tokens_out} out</dd>
-              <dt>Estimated cost</dt>
-              <dd>${trace.cost_usd.toFixed(6)}</dd>
+              <dt>Total</dt>
+              <dd>
+                {trace.latency_ms} ms · {trace.tokens_in} in / {trace.tokens_out} out · ${trace.cost_usd.toFixed(6)}
+              </dd>
+              <dt>Verified as</dt>
+              <dd>{trace.verified_customer_id ?? "not verified"}</dd>
+              {trace.actions.length > 0 && (
+                <>
+                  <dt>Actions taken</dt>
+                  <dd>
+                    {trace.actions.map((a) => (
+                      <div key={a.reference}>
+                        {a.action.replace(/_/g, " ")} · {a.reference}
+                        {a.amount_usd != null && ` · $${Number(a.amount_usd).toFixed(2)}`}
+                      </div>
+                    ))}
+                  </dd>
+                </>
+              )}
+              {trace.tickets.length > 0 && (
+                <>
+                  <dt>Tickets</dt>
+                  <dd>{trace.tickets.join(", ")}</dd>
+                </>
+              )}
             </dl>
+          )}
+
+          {trace && trace.spans.length > 0 && (
+            <>
+              <h3>Trace</h3>
+              <table className="hits">
+                <thead>
+                  <tr><th>#</th><th>Step</th><th>Detail</th><th>Latency</th><th>Tokens</th><th>Cost</th></tr>
+                </thead>
+                <tbody>
+                  {trace.spans.map((s, i) => (
+                    <tr key={i} className={s.kind === "tool" && s.ok === false ? "failed" : ""}>
+                      <td>{i + 1}</td>
+                      <td>
+                        <span className={`tag ${s.kind}`}>{s.kind === "llm" ? "model" : "tool"}</span> {s.name}
+                      </td>
+                      <td className="muted">
+                        {s.kind === "llm"
+                          ? `${s.model}${s.fell_back ? " (fallback)" : ""}${s.note ? `, retried: ${s.note}` : ""}`
+                          : `${s.summary}${s.attempts && s.attempts > 1 ? ` (attempt ${s.attempts})` : ""}`}
+                      </td>
+                      <td>{s.latency_ms} ms</td>
+                      <td>{s.kind === "llm" ? `${s.tokens_in} / ${s.tokens_out}` : ""}</td>
+                      <td>{s.kind === "llm" ? `$${(s.cost_usd ?? 0).toFixed(5)}` : ""}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
           )}
 
           {retrieval && (
             <>
-              <h3>Retrieval</h3>
+              <h3>Policy retrieval</h3>
               <p className="muted">
                 Confidence gate: <strong>{retrieval.decision}</strong>. Best similarity{" "}
-                {retrieval.best_similarity.toFixed(2)} (answer at ≥{" "}
-                {retrieval.thresholds.answer.toFixed(2)}, escalate below{" "}
-                {retrieval.thresholds.escalate.toFixed(2)}).
+                {retrieval.best_similarity.toFixed(2)} (answer at ≥ {retrieval.thresholds.answer.toFixed(2)},
+                escalate below {retrieval.thresholds.escalate.toFixed(2)}).
               </p>
               <table className="hits">
                 <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Policy chunk</th>
-                    <th>Similarity</th>
-                    <th>Vector rank</th>
-                    <th>Keyword rank</th>
-                    <th>Cited</th>
-                  </tr>
+                  <tr><th>#</th><th>Policy chunk</th><th>Similarity</th><th>Vector</th><th>Keyword</th><th>Cited</th></tr>
                 </thead>
                 <tbody>
                   {retrieval.hits.map((h, i) => (
