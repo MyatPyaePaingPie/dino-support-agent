@@ -1,0 +1,292 @@
+[
+  {
+    "shipment_id": "DD-50001",
+    "customer_id": "C-1001",
+    "species": "Triceratops",
+    "diet": "herbivore",
+    "stage": "hatchling",
+    "declared_value_usd": 2400,
+    "shipping_fee_usd": 180,
+    "origin": "Badlands Nest Depot",
+    "destination": "Chen Hatchery",
+    "status": "delivered",
+    "dispatched_hours_ago": 80,
+    "delivered_hours_ago": 50,
+    "disruption": null,
+    "events": [
+      {
+        "hours_ago": 80,
+        "event": "Dispatched from Badlands Nest Depot"
+      },
+      {
+        "hours_ago": 66,
+        "event": "Arrived at Coastal Nest Depot, checked by handler"
+      },
+      {
+        "hours_ago": 52,
+        "event": "Out for delivery"
+      },
+      {
+        "hours_ago": 50,
+        "event": "Delivered, signed for by A. Chen"
+      }
+    ]
+  },
+  {
+    "shipment_id": "DD-50002",
+    "customer_id": "C-1001",
+    "species": "Parasaurolophus",
+    "diet": "herbivore",
+    "stage": "hatchling",
+    "declared_value_usd": 3100,
+    "shipping_fee_usd": 210,
+    "origin": "Northern Rift Nest Depot",
+    "destination": "Chen Hatchery",
+    "status": "delivered",
+    "dispatched_hours_ago": 150,
+    "delivered_hours_ago": 110,
+    "disruption": {
+      "event": "Mount Cinder ash cloud",
+      "type": "volcanic activity",
+      "declared": true,
+      "region": "Northern Rift"
+    },
+    "events": [
+      {
+        "hours_ago": 150,
+        "event": "Dispatched from Northern Rift Nest Depot"
+      },
+      {
+        "hours_ago": 146,
+        "event": "Held at Northern Rift Nest Depot: declared disruption event (Mount Cinder ash cloud)"
+      },
+      {
+        "hours_ago": 124,
+        "event": "Disruption cleared, shipment resumed"
+      },
+      {
+        "hours_ago": 112,
+        "event": "Out for delivery"
+      },
+      {
+        "hours_ago": 110,
+        "event": "Delivered, signed for by A. Chen"
+      }
+    ]
+  },
+  {
+    "shipment_id": "DD-50003",
+    "customer_id": "C-1002",
+    "species": "Maiasaura",
+    "diet": "herbivore",
+    "stage": "egg",
+    "declared_value_usd": 350,
+    "shipping_fee_usd": 60,
+    "origin": "Badlands Nest Depot",
+    "destination": "M. Webb residence",
+    "status": "delivered",
+    "dispatched_hours_ago": 44,
+    "delivered_hours_ago": 20,
+    "disruption": null,
+    "events": [
+      {
+        "hours_ago": 44,
+        "event": "Dispatched in incubation pod from Badlands Nest Depot"
+      },
+      {
+        "hours_ago": 22,
+        "event": "Out for delivery"
+      },
+      {
+        "hours_ago": 20,
+        "event": "Delivered, signed for by M. Webb"
+      }
+    ]
+  },
+  {
+    "shipment_id": "DD-50004",
+    "customer_id": "C-1002",
+    "species": "Maiasaura",
+    "diet": "herbivore",
+    "stage": "egg",
+    "declared_value_usd": 350,
+    "shipping_fee_usd": 60,
+    "origin": "Badlands Nest Depot",
+    "destination": "M. Webb residence",
+    "status": "delivered",
+    "dispatched_hours_ago": 96,
+    "delivered_hours_ago": 70,
+    "disruption": null,
+    "events": [
+      {
+        "hours_ago": 96,
+        "event": "Dispatched in incubation pod from Badlands Nest Depot"
+      },
+      {
+        "hours_ago": 72,
+        "event": "Out for delivery"
+      },
+      {
+        "hours_ago": 70,
+        "event": "Delivered, signed for by M. Webb"
+      }
+    ]
+  },
+  {
+    "shipment_id": "DD-50005",
+    "customer_id": "C-1002",
+    "species": "Stegosaurus",
+    "diet": "herbivore",
+    "stage": "hatchling",
+    "declared_value_usd": 450,
+    "shipping_fee_usd": 140,
+    "origin": "Coastal Nest Depot",
+    "destination": "M. Webb residence",
+    "status": "delivered",
+    "dispatched_hours_ago": 60,
+    "delivered_hours_ago": 28,
+    "disruption": null,
+    "events": [
+      {
+        "hours_ago": 60,
+        "event": "Dispatched from Coastal Nest Depot"
+      },
+      {
+        "hours_ago": 30,
+        "event": "Out for delivery"
+      },
+      {
+        "hours_ago": 28,
+        "event": "Delivered, signed for by M. Webb"
+      }
+    ]
+  },
+  {
+    "shipment_id": "DD-50006",
+    "customer_id": "C-1003",
+    "species": "Velociraptor",
+    "diet": "carnivore",
+    "stage": "juvenile",
+    "declared_value_usd": 18000,
+    "shipping_fee_usd": 950,
+    "origin": "Badlands Nest Depot",
+    "destination": "Cretaceous Gardens Park",
+    "status": "in_transit",
+    "dispatched_hours_ago": 10,
+    "delivered_hours_ago": null,
+    "disruption": null,
+    "events": [
+      {
+        "hours_ago": 10,
+        "event": "Dispatched from Badlands Nest Depot with onboard handler; fed before departure"
+      },
+      {
+        "hours_ago": 4,
+        "event": "Fed by onboard handler (feeding log entry 2)"
+      },
+      {
+        "hours_ago": 3,
+        "event": "Arrived at Coastal Nest Depot, checked by handler"
+      }
+    ]
+  },
+  {
+    "shipment_id": "DD-50007",
+    "customer_id": "C-1004",
+    "species": "Ankylosaurus",
+    "diet": "herbivore",
+    "stage": "juvenile",
+    "declared_value_usd": 22000,
+    "shipping_fee_usd": 1200,
+    "origin": "Coastal Nest Depot",
+    "destination": "Valle Verde Zoo",
+    "status": "delivered",
+    "dispatched_hours_ago": 430,
+    "delivered_hours_ago": 400,
+    "disruption": null,
+    "events": [
+      {
+        "hours_ago": 430,
+        "event": "Dispatched from Coastal Nest Depot with onboard handler; fed before departure"
+      },
+      {
+        "hours_ago": 424,
+        "event": "Fed by onboard handler"
+      },
+      {
+        "hours_ago": 418,
+        "event": "Fed by onboard handler"
+      },
+      {
+        "hours_ago": 412,
+        "event": "Fed by onboard handler"
+      },
+      {
+        "hours_ago": 406,
+        "event": "Fed by onboard handler"
+      },
+      {
+        "hours_ago": 402,
+        "event": "Out for delivery"
+      },
+      {
+        "hours_ago": 400,
+        "event": "Delivered, signed for by Valle Verde Zoo keeper"
+      }
+    ]
+  },
+  {
+    "shipment_id": "DD-50008",
+    "customer_id": "C-1005",
+    "species": "Iguanodon",
+    "diet": "herbivore",
+    "stage": "hatchling",
+    "declared_value_usd": 2800,
+    "shipping_fee_usd": 190,
+    "origin": "Badlands Nest Depot",
+    "destination": "Okafor Breeding Co.",
+    "status": "delivered",
+    "dispatched_hours_ago": 50,
+    "delivered_hours_ago": 30,
+    "disruption": null,
+    "events": [
+      {
+        "hours_ago": 50,
+        "event": "Dispatched from Badlands Nest Depot"
+      },
+      {
+        "hours_ago": 32,
+        "event": "Out for delivery"
+      },
+      {
+        "hours_ago": 30,
+        "event": "Marked delivered at destination; handler delivery photo on file"
+      }
+    ]
+  },
+  {
+    "shipment_id": "DD-50009",
+    "customer_id": "C-1006",
+    "species": "Maiasaura",
+    "diet": "herbivore",
+    "stage": "egg",
+    "declared_value_usd": 350,
+    "shipping_fee_usd": 60,
+    "origin": "Badlands Nest Depot",
+    "destination": "L. Fischer residence",
+    "status": "in_transit",
+    "dispatched_hours_ago": 20,
+    "delivered_hours_ago": null,
+    "disruption": null,
+    "events": [
+      {
+        "hours_ago": 20,
+        "event": "Dispatched in incubation pod from Badlands Nest Depot"
+      },
+      {
+        "hours_ago": 3,
+        "event": "Egg hatched in transit; handler took over care, moved to hatchling carrier"
+      }
+    ]
+  }
+]
