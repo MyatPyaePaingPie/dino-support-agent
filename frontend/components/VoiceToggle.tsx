@@ -6,7 +6,9 @@ type SpeechRecognitionCtor = new () => {
   continuous: boolean;
   interimResults: boolean;
   lang: string;
-  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onresult:
+    | ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void)
+    | null;
   onend: (() => void) | null;
   onerror: ((e: { error: string }) => void) | null;
   start: () => void;
@@ -49,6 +51,9 @@ export default function VoiceToggle({
   const [supported, setSupported] = useState(true);
   const [liveText, setLiveText] = useState("");
   const recRef = useRef<InstanceType<SpeechRecognitionCtor> | null>(null);
+  // One utterance -> one message. Results keep arriving for a moment after
+  // stop(), so this guard stops late results from being sent again.
+  const sentRef = useRef(false);
 
   useEffect(() => {
     setSupported(getRecognitionCtor() !== null);
@@ -69,15 +74,26 @@ export default function VoiceToggle({
     rec.continuous = true;
     rec.interimResults = true;
     rec.lang = "en-US";
+    sentRef.current = false;
+    setLiveText("");
     rec.onresult = (e) => {
-      const last = e.results[e.results.length - 1];
-      const text = last[0].transcript;
-      setLiveText(text);
-      // TODO: only send on final results; interim text is display-only.
-      // e.results[last].isFinal is the check once the typing is widened.
-      onTranscript(text);
-      rec.stop();
-      setListening(false);
+      // The browser streams guesses while you talk ("but" -> "but like" ->
+      // the full sentence). Interim guesses are shown live but never sent;
+      // only text the recognizer marks final becomes a chat message.
+      let finalText = "";
+      let interimText = "";
+      for (let i = 0; i < e.results.length; i++) {
+        const result = e.results[i];
+        if (result.isFinal) finalText += result[0].transcript;
+        else interimText += result[0].transcript;
+      }
+      setLiveText((finalText + interimText).trim());
+      if (finalText.trim() && !sentRef.current) {
+        sentRef.current = true;
+        onTranscript(finalText.trim());
+        rec.stop();
+        setListening(false);
+      }
     };
     rec.onend = () => setListening(false);
     rec.onerror = () => setListening(false);
