@@ -1,0 +1,28 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0f1115; color: #e8e8e8; }
+.container { max-width: 860px; margin: 0 auto; padding: 24px 16px 40px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+.subtitle { color: #9aa0aa; margin: 0 0 20px; font-size: 14px; }
+.chat { display: flex; flex-direction: column; gap: 12px; min-height: 320px; }
+.msg { padding: 10px 14px; border-radius: 10px; max-width: 80%; line-height: 1.5; white-space: pre-wrap; }
+.msg.user { background: #1d4ed8; margin-left: auto; }
+.msg.agent { background: #1f2430; margin-right: auto; }
+.msg.system { background: transparent; border: 1px dashed #444; color: #9aa0aa; font-size: 13px; }
+.composer { display: flex; gap: 8px; margin-top: 16px; }
+.composer input { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid #333; background: #171a21; color: #e8e8e8; font-size: 15px; }
+button { padding: 10px 16px; border-radius: 8px; border: 1px solid #333; background: #2563eb; color: white; font-size: 15px; cursor: pointer; }
+button:disabled { opacity: 0.5; cursor: default; }
+button.secondary { background: #1f2430; }
+.toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+.status { color: #9aa0aa; font-size: 13px; }
+.drawer { margin-top: 20px; border: 1px solid #333; border-radius: 10px; overflow: hidden; }
+.drawer header { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: #171a21; cursor: pointer; }
+.drawer .body { padding: 12px 14px; font-size: 14px; line-height: 1.7; }
+.drawer .body dt { color: #9aa0aa; }
+.drawer .body dd { margin: 0 0 8px; }
+.waveform { display: inline-flex; gap: 2px; align-items: flex-end; height: 18px; margin-left: 8px; vertical-align: middle; }
+.waveform span { width: 3px; background: #22c55e; animation: wave 0.7s ease-in-out infinite alternate; }
+.waveform span:nth-child(2) { animation-delay: 0.15s; }
+.waveform span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes wave { from { height: 4px; } to { height: 18px; } }
+.footnote { margin-top: 28px; color: #6b7280; font-size: 12px; text-align: center; }
