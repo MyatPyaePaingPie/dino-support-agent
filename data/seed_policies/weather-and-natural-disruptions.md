@@ -2,11 +2,11 @@
 
 ## Declared disruption events
 
-When volcanic activity, a meteor shower, a severe storm, or an earthquake makes travel unsafe for animals, Dino Deliveries declares a disruption event on its status page. The declaration names the affected regions and the start and end times.
+When volcanic activity (a volcano erupting or venting ash), a meteor shower, a severe storm, or an earthquake makes travel unsafe for animals, Dino Deliveries declares a disruption event on its status page. The declaration names the affected regions and the start and end times.
 
 ## Effect on the on-time guarantee
 
-Shipments that pass through an affected region during a declared disruption event are not covered by the on-time guarantee, on any tier. Delays caused by the event do not earn a late-delivery credit.
+Shipments that pass through an affected region during a declared disruption event are not covered by the on-time guarantee, on any tier. Delays caused by the event do not earn a late-delivery credit. This applies to every kind of shipment: hatchlings, juveniles, and eggs alike.
 
 ## Animal welfare during a disruption
 

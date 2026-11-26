@@ -140,6 +140,24 @@
       "sources": [
         "restricted-species-and-permits.md"
       ]
+    },
+    {
+      "q": "A volcano delayed my hatchling, do I get a credit?",
+      "sources": [
+        "weather-and-natural-disruptions.md"
+      ]
+    },
+    {
+      "q": "My juvenile stegosaurus was stuck because of a big storm and arrived late. Am I owed anything?",
+      "sources": [
+        "weather-and-natural-disruptions.md"
+      ]
+    },
+    {
+      "q": "An earthquake held up my baby triceratops. Is that covered by the on-time guarantee?",
+      "sources": [
+        "weather-and-natural-disruptions.md"
+      ]
     }
   ],
   "out_of_scope": [
