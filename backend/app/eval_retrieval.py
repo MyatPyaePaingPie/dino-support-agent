@@ -16,7 +16,7 @@ import json
 
 from . import config, rag
 
-EVAL_FILE = config.REPO_ROOT / "data" / "eval" / "retrieval.json"
+EVAL_FILE = config.DATA_DIR / "eval" / "retrieval.json"
 
 
 async def main() -> None:

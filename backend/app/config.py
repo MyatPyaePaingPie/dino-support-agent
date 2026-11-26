@@ -17,9 +17,11 @@ DATABASE_URL = os.environ.get(
     "postgresql://dino:dino@localhost:5432/dino",
 )
 
-# Where the policy markdown lives. The Docker image copies data/ to
-# /app/data and sets SEED_DIR explicitly; local dev falls back to the repo.
-SEED_DIR = Path(os.environ.get("SEED_DIR", str(REPO_ROOT / "data" / "seed_policies")))
+# Where data/ lives (policies, mock CRM, eval sets). Inside the image
+# REPO_ROOT resolves to "/", not the repo, so the Dockerfile sets DATA_DIR;
+# local dev falls back to the repo's data/. Every data path derives from it.
+DATA_DIR = Path(os.environ.get("DATA_DIR", str(REPO_ROOT / "data")))
+SEED_DIR = Path(os.environ.get("SEED_DIR", str(DATA_DIR / "seed_policies")))
 
 # Comma-separated browser origins allowed to call the API (CORS).
 # Local dev default; production sets the Vercel URL(s).

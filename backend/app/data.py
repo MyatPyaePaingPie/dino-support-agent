@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 from . import config
 
-DATA_DIR = config.REPO_ROOT / "data"
+DATA_DIR = config.DATA_DIR
 LOADED_AT = datetime.now(timezone.utc)
 
 
