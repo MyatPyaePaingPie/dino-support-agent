@@ -17,3 +17,4 @@ next-env.d.ts
 # os / editors
 .DS_Store
 Thumbs.db
+out/
