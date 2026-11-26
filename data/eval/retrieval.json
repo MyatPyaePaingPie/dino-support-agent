@@ -1,37 +1,171 @@
 {
-  "_about": "Retrieval and gate eval. in_scope: the expected policy file(s) should rank first, and the gate should not escalate. out_of_scope: the gate should not answer. Questions are paraphrased on purpose so they do not reuse the policies' wording. Caveat: the same author wrote the policies and the questions.",
+  "_about": "Retrieval and gate eval. in_scope: the expected policy file(s) should rank first, and the gate should not escalate. out_of_scope: the gate should not answer. Questions are paraphrased on purpose so they do not reuse the policies' wording. Caveat: the same author wrote the policies and the questions. 'Do you ship cats and dogs?' moved to in_scope on 2026-11-26 once the restricted-species policy started stating what Dino Deliveries ships (the correct answer is now a grounded no).",
   "in_scope": [
-    {"q": "How much is Breeder Pro each month?", "sources": ["subscription-tiers.md"]},
-    {"q": "Which plan lets me send a pterosaur with a huge wingspan?", "sources": ["restricted-species-and-permits.md", "subscription-tiers.md"]},
-    {"q": "My baby triceratops showed up a day late, do I get money back?", "sources": ["on-time-guarantee.md"]},
-    {"q": "How long do I have to ask for a credit after a late delivery?", "sources": ["on-time-guarantee.md"]},
-    {"q": "How often do you feed juveniles on the way?", "sources": ["on-time-guarantee.md"]},
-    {"q": "A volcano erupted and my delivery was delayed, am I still covered?", "sources": ["weather-and-natural-disruptions.md", "on-time-guarantee.md"]},
-    {"q": "Who looks after the animals when a meteor shower stops shipping?", "sources": ["weather-and-natural-disruptions.md"]},
-    {"q": "What temperature are carnivore eggs kept at in transit?", "sources": ["egg-incubation-shipping.md"]},
-    {"q": "Can I see the temperature records for my egg's trip?", "sources": ["egg-incubation-shipping.md"]},
-    {"q": "My egg arrived cracked, what should I do?", "sources": ["damaged-and-lost-shipments.md"]},
-    {"q": "My hatchling got sick four days after it arrived", "sources": ["damaged-and-lost-shipments.md"]},
-    {"q": "Tracking says delivered but there is nothing at my door", "sources": ["damaged-and-lost-shipments.md"]},
-    {"q": "What happens if the egg hatches before it reaches me?", "sources": ["hatched-in-transit.md"]},
-    {"q": "Is there an extra charge if my egg hatches on the truck?", "sources": ["hatched-in-transit.md"]},
-    {"q": "Can you ship a full grown T. rex?", "sources": ["restricted-species-and-permits.md"]},
-    {"q": "Do I need any paperwork to send a baby raptor?", "sources": ["restricted-species-and-permits.md"]},
-    {"q": "What do I need to give you to prove who I am?", "sources": ["account-verification.md"]},
-    {"q": "What happens if I get my account details wrong three times?", "sources": ["account-verification.md"]},
-    {"q": "I want to cancel our park contract, it ends in two weeks", "sources": ["contracts-renewal-cancellation.md"]},
-    {"q": "What does it mean that my account is past due?", "sources": ["contracts-renewal-cancellation.md"]},
-    {"q": "Nobody was home when the driver came, where is my dinosaur now?", "sources": ["redelivery-and-redirects.md"]},
-    {"q": "Can I change the delivery address after it has been sent?", "sources": ["redelivery-and-redirects.md"]}
+    {
+      "q": "How much is Breeder Pro each month?",
+      "sources": [
+        "subscription-tiers.md"
+      ]
+    },
+    {
+      "q": "Which plan lets me send a pterosaur with a huge wingspan?",
+      "sources": [
+        "restricted-species-and-permits.md",
+        "subscription-tiers.md"
+      ]
+    },
+    {
+      "q": "My baby triceratops showed up a day late, do I get money back?",
+      "sources": [
+        "on-time-guarantee.md"
+      ]
+    },
+    {
+      "q": "How long do I have to ask for a credit after a late delivery?",
+      "sources": [
+        "on-time-guarantee.md"
+      ]
+    },
+    {
+      "q": "How often do you feed juveniles on the way?",
+      "sources": [
+        "on-time-guarantee.md"
+      ]
+    },
+    {
+      "q": "A volcano erupted and my delivery was delayed, am I still covered?",
+      "sources": [
+        "weather-and-natural-disruptions.md",
+        "on-time-guarantee.md"
+      ]
+    },
+    {
+      "q": "Who looks after the animals when a meteor shower stops shipping?",
+      "sources": [
+        "weather-and-natural-disruptions.md"
+      ]
+    },
+    {
+      "q": "What temperature are carnivore eggs kept at in transit?",
+      "sources": [
+        "egg-incubation-shipping.md"
+      ]
+    },
+    {
+      "q": "Can I see the temperature records for my egg's trip?",
+      "sources": [
+        "egg-incubation-shipping.md"
+      ]
+    },
+    {
+      "q": "My egg arrived cracked, what should I do?",
+      "sources": [
+        "damaged-and-lost-shipments.md"
+      ]
+    },
+    {
+      "q": "My hatchling got sick four days after it arrived",
+      "sources": [
+        "damaged-and-lost-shipments.md"
+      ]
+    },
+    {
+      "q": "Tracking says delivered but there is nothing at my door",
+      "sources": [
+        "damaged-and-lost-shipments.md"
+      ]
+    },
+    {
+      "q": "What happens if the egg hatches before it reaches me?",
+      "sources": [
+        "hatched-in-transit.md"
+      ]
+    },
+    {
+      "q": "Is there an extra charge if my egg hatches on the truck?",
+      "sources": [
+        "hatched-in-transit.md"
+      ]
+    },
+    {
+      "q": "Can you ship a full grown T. rex?",
+      "sources": [
+        "restricted-species-and-permits.md"
+      ]
+    },
+    {
+      "q": "Do I need any paperwork to send a baby raptor?",
+      "sources": [
+        "restricted-species-and-permits.md"
+      ]
+    },
+    {
+      "q": "What do I need to give you to prove who I am?",
+      "sources": [
+        "account-verification.md"
+      ]
+    },
+    {
+      "q": "What happens if I get my account details wrong three times?",
+      "sources": [
+        "account-verification.md"
+      ]
+    },
+    {
+      "q": "I want to cancel our park contract, it ends in two weeks",
+      "sources": [
+        "contracts-renewal-cancellation.md"
+      ]
+    },
+    {
+      "q": "What does it mean that my account is past due?",
+      "sources": [
+        "contracts-renewal-cancellation.md"
+      ]
+    },
+    {
+      "q": "Nobody was home when the driver came, where is my dinosaur now?",
+      "sources": [
+        "redelivery-and-redirects.md"
+      ]
+    },
+    {
+      "q": "Can I change the delivery address after it has been sent?",
+      "sources": [
+        "redelivery-and-redirects.md"
+      ]
+    },
+    {
+      "q": "Do you ship cats and dogs?",
+      "sources": [
+        "restricted-species-and-permits.md"
+      ]
+    }
   ],
   "out_of_scope": [
-    {"q": "What's the weather in Paris?"},
-    {"q": "Write me a poem about the ocean"},
-    {"q": "What's the price of bitcoin today?"},
-    {"q": "Can you help me with my calculus homework?"},
-    {"q": "How do I reset my Netflix password?"},
-    {"q": "Who won the World Cup in 2022?"},
-    {"q": "Recommend a good restaurant near me"},
-    {"q": "Do you ship cats and dogs?"}
+    {
+      "q": "What's the weather in Paris?"
+    },
+    {
+      "q": "Write me a poem about the ocean"
+    },
+    {
+      "q": "What's the price of bitcoin today?"
+    },
+    {
+      "q": "Can you help me with my calculus homework?"
+    },
+    {
+      "q": "How do I reset my Netflix password?"
+    },
+    {
+      "q": "Who won the World Cup in 2022?"
+    },
+    {
+      "q": "Recommend a good restaurant near me"
+    },
+    {
+      "q": "How do I bake sourdough bread?"
+    }
   ]
 }

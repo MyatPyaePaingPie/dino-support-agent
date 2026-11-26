@@ -1,5 +1,13 @@
 # Restricted Species and Permits
 
+## What Dino Deliveries ships
+
+Dino Deliveries ships only dinosaurs and prehistoric flying reptiles, as eggs, hatchlings, or juveniles. We do not ship mammals, birds, fish, insects, modern reptiles, or household pets such as cats and dogs.
+
+## Carnivore or herbivore
+
+For shipping rules, these species are carnivores: Velociraptor, Tyrannosaurus, Allosaurus, and Deinonychus. These species are herbivores: Triceratops, Stegosaurus, Ankylosaurus, Parasaurolophus, Maiasaura, Iguanodon, and Brachiosaurus. Pteranodon and Quetzalcoatlus are flying reptiles with wingspans over 3 metres. For a species not listed here, support confirms its category with the shipping team before booking.
+
 ## Never shipped
 
 Dino Deliveries does not ship, on any tier:
