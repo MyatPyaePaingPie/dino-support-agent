@@ -126,6 +126,21 @@ async def history(conn: psycopg.AsyncConnection, session_id: str) -> list[dict]:
         return [{"role": r["role"], "content": r["content"]} for r in await cur.fetchall()]
 
 
+async def transcript(conn: psycopg.AsyncConnection, session_id: str | None) -> dict | None:
+    """The whole visible conversation, for restoring the chat after a reload."""
+    sid = _valid_uuid(session_id)
+    if not sid:
+        return None
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute("SELECT verified_customer_id FROM sessions WHERE id = %s", (sid,))
+        row = await cur.fetchone()
+        if not row:
+            return None
+        await cur.execute("SELECT role, channel, content FROM messages WHERE session_id = %s ORDER BY id", (sid,))
+        return {"session_id": sid, "verified_customer_id": row["verified_customer_id"],
+                "messages": await cur.fetchall()}
+
+
 async def add_message(conn: psycopg.AsyncConnection, session_id: str, turn: int,
                       role: str, content: str, channel: str = "chat") -> None:
     await conn.execute(

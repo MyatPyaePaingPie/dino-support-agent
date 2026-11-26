@@ -19,7 +19,7 @@ import json
 from contextlib import asynccontextmanager
 from typing import Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -58,6 +58,16 @@ def health() -> dict:
 async def _sse(events):
     async for event in events:
         yield f"data: {json.dumps(event, default=str)}\n\n"
+
+
+@app.get("/sessions/{session_id}")
+async def get_session(session_id: str) -> dict:
+    """The conversation so far, so a reloaded page shows what the agent remembers."""
+    async with await rag.connect() as conn:
+        t = await sessions.transcript(conn, session_id)
+    if t is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return t
 
 
 @app.post("/chat")
