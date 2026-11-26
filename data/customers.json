@@ -1,0 +1,56 @@
+[
+  {
+    "customer_id": "C-1001",
+    "name": "Ava Chen",
+    "email": "ava.chen@example.com",
+    "organization": "Chen Hatchery",
+    "tier": "Breeder Pro",
+    "permits": [],
+    "contract": { "type": "monthly", "status": "active" }
+  },
+  {
+    "customer_id": "C-1002",
+    "name": "Marcus Webb",
+    "email": "marcus.webb@example.com",
+    "organization": null,
+    "tier": "Basic",
+    "permits": [],
+    "contract": { "type": "none", "status": "none" }
+  },
+  {
+    "customer_id": "C-1003",
+    "name": "Priya Nair",
+    "email": "priya.nair@example.com",
+    "organization": "Cretaceous Gardens Park",
+    "tier": "Park & Zoo",
+    "permits": ["Carnivore Handler Permit"],
+    "contract": { "type": "annual", "status": "past_due", "ends_in_days": 210, "invoice_overdue_days": 22 }
+  },
+  {
+    "customer_id": "C-1004",
+    "name": "Diego Ramirez",
+    "email": "diego.ramirez@example.com",
+    "organization": "Valle Verde Zoo",
+    "tier": "Park & Zoo",
+    "permits": ["Large Flyer Permit"],
+    "contract": { "type": "annual", "status": "expiring_soon", "ends_in_days": 18 }
+  },
+  {
+    "customer_id": "C-1005",
+    "name": "Sam Okafor",
+    "email": "sam.okafor@example.com",
+    "organization": "Okafor Breeding Co.",
+    "tier": "Breeder Pro",
+    "permits": [],
+    "contract": { "type": "monthly", "status": "active" }
+  },
+  {
+    "customer_id": "C-1006",
+    "name": "Lena Fischer",
+    "email": "lena.fischer@example.com",
+    "organization": null,
+    "tier": "Basic",
+    "permits": [],
+    "contract": { "type": "none", "status": "none" }
+  }
+]

@@ -16,7 +16,7 @@ will be documented here as the build lands.
 
 - **Backend:** FastAPI (Python 3.12), Postgres + pgvector, OpenAI
 - **Frontend:** Next.js 15 (App Router, TypeScript), SSE streaming
-- **Hosting:** Railway (backend + database), Vercel (frontend)
+- **Hosting:** Railway (backend + database), Cloudflare (frontend, static export)
 
 ## Run locally
 

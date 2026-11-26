@@ -1,0 +1,12 @@
+// Cloudflare Workers static assets: serves the Next.js static export in ./out.
+// No Worker script: the frontend is a pure static bundle (see next.config.js).
+// Deploy: npm run build && npx wrangler deploy
+{
+  "name": "dino-support-agent",
+  "compatibility_date": "2026-11-25",
+  "assets": {
+    "directory": "./out",
+    // Serve Next's exported 404.html instead of Cloudflare's default JSON 404.
+    "not_found_handling": "404-page"
+  }
+}
