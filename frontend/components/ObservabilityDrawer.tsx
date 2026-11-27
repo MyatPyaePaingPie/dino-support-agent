@@ -107,6 +107,12 @@ export default function ObservabilityDrawer({ turn }: { turn: Turn | null }) {
                 Confidence gate: <strong>{retrieval.decision}</strong>. Best similarity{" "}
                 {retrieval.best_similarity.toFixed(2)} (answer at ≥ {retrieval.thresholds.answer.toFixed(2)},
                 escalate below {retrieval.thresholds.escalate.toFixed(2)}).
+                {retrieval.answer_status && (
+                  <>
+                    {" "}Answer step: <strong>{retrieval.answer_status}</strong>
+                    {retrieval.reason ? <span className="warn"> ({retrieval.reason})</span> : null}.
+                  </>
+                )}
               </p>
               <table className="hits">
                 <thead>
