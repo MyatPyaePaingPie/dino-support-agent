@@ -27,6 +27,8 @@ export default function ObservabilityDrawer({ turn }: { turn: Turn | null }) {
         <span className="muted">
           {trace
             ? `${(trace.latency_ms / 1000).toFixed(1)} s · ${trace.tokens} tokens · $${trace.cost_usd.toFixed(4)}`
+            : turn?.ended === "stopped" ? "stopped, nothing saved"
+            : turn?.ended === "unreachable" ? "no response from the backend"
             : turn ? "running…" : "no requests yet"}
         </span>
       </header>

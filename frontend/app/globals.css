@@ -100,6 +100,8 @@ button.ghost:hover:not(:disabled) { border-color: var(--moss); }
 .composer input.hearing { color: var(--amber-soft); font-style: italic; }
 button.send { padding: 10px 18px; font-weight: 600; color: var(--ink); background: var(--amber); }
 button.send:hover:not(:disabled) { background: var(--amber-soft); }
+button.send.stop { color: var(--cream); background: var(--danger); }
+button.send.stop:hover { background: #d8684d; }
 button.mic { position: relative; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
   color: var(--cream); background: var(--forest-deep); border-color: var(--forest-line); flex: none; }
 button.mic:hover:not(:disabled) { border-color: var(--amber); color: var(--amber-soft); }

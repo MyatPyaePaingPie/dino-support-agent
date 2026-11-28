@@ -70,7 +70,12 @@ export type Trace = {
 };
 
 /** Everything the observability drawer shows about the latest turn. */
-export type Turn = { question: string; retrieval: Retrieval | null; trace: Trace | null };
+export type Turn = {
+  question: string;
+  retrieval: Retrieval | null;
+  trace: Trace | null;
+  ended?: "stopped" | "unreachable";   // finished without a trace
+};
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const SESSION_KEY = "dino-support-session";
@@ -91,6 +96,8 @@ export function useChat() {
   const [verified, setVerified] = useState<string | null>(null);
   const sessionRef = useRef<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  // Set by stop() so an abort from "New conversation" is not reported as a stop.
+  const stoppedRef = useRef(false);
 
   // Restore the conversation after a reload: the server is the memory.
   useEffect(() => {
@@ -129,6 +136,7 @@ export function useChat() {
     setTurn({ question: text, retrieval: null, trace: null });
     const controller = new AbortController();
     abortRef.current = controller;
+    stoppedRef.current = false;
 
     const handle = (event: any) => {
       switch (event.type) {
@@ -197,6 +205,18 @@ export function useChat() {
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
         notice("Could not reach the support service. Please try again in a moment.");
+        setTurn((t) => (t && !t.trace ? { ...t, ended: "unreachable" } : t));
+      } else if (stoppedRef.current) {
+        setTurn((t) => (t && !t.trace ? { ...t, ended: "stopped" } : t));
+        // The backend runs a turn as one transaction and rolls it back when the
+        // client disconnects, so nothing from this turn was kept: say so, since
+        // a step above may read "Done" for an action that was undone.
+        updateAgent((m) => ({
+          ...m,
+          steps: (m.steps ?? []).map((s) => (s.state === "running" ? { ...s, state: "failed" } : s)),
+        }));
+        notice("Stopped. Nothing from this message was saved, including any action shown above, "
+               + "and the agent won't remember it.");
       }
     } finally {
       // No empty agent bubble when nothing arrived (backend unreachable).
@@ -207,7 +227,10 @@ export function useChat() {
     }
   }, []);
 
-  const stop = useCallback(() => abortRef.current?.abort(), []);
+  const stop = useCallback(() => {
+    stoppedRef.current = true;
+    abortRef.current?.abort();
+  }, []);
 
   /** Forget the session: the next message starts a fresh, unverified one. */
   const reset = useCallback(() => {

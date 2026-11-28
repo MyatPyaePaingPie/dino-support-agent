@@ -14,7 +14,7 @@ const STARTERS = [
 const STEP_ICON: Record<string, string> = { running: "◌", ok: "✓", failed: "✕", info: "·", warn: "!" };
 
 export default function ChatPage() {
-  const { messages, status, turn, verified, send, reset } = useChat();
+  const { messages, status, turn, verified, send, stop, reset } = useChat();
   const [input, setInput] = useState("");
   const [heard, setHeard] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
@@ -100,9 +100,15 @@ export default function ChatPage() {
           aria-label="Message"
         />
         <MicButton onInterim={setHeard} onFinal={(t) => send(t, "voice")} disabled={busy} />
-        <button type="submit" className="send" disabled={busy || !input.trim() || !!heard}>
-          Send
-        </button>
+        {busy ? (
+          <button type="button" className="send stop" onClick={stop}>
+            Stop
+          </button>
+        ) : (
+          <button type="submit" className="send" disabled={!input.trim() || !!heard}>
+            Send
+          </button>
+        )}
       </form>
 
       <ObservabilityDrawer turn={turn} />
