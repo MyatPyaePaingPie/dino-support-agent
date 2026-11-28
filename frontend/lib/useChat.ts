@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export type Channel = "chat" | "voice";
 
@@ -75,11 +75,35 @@ export type Turn = {
   retrieval: Retrieval | null;
   trace: Trace | null;
   ended?: "stopped" | "unreachable";   // finished without a trace
+  voice?: boolean;                     // a live-voice turn (trace built in the browser)
 };
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const SESSION_KEY = "dino-support-session";
 let nextId = 0;
+
+/** Fallback voice (Web Speech path): read a reply aloud with the browser's own voice. */
+function speak(text: string) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window) || !text.trim()) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "en-US";
+  window.speechSynthesis.speak(u);
+}
+const hush = () => {
+  if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+};
+
+/** What the live-voice hook (useVoice) needs from the chat: the same messages, session, and drawer. */
+export type ChatBridge = {
+  getSession: () => string | null;
+  setSession: (id: string) => void;
+  addMessage: (m: Omit<ChatMessage, "id">) => number;
+  updateMessage: (id: number, fn: (m: ChatMessage) => ChatMessage) => void;
+  setTurn: React.Dispatch<React.SetStateAction<Turn | null>>;
+  setVerified: (id: string | null) => void;
+  notice: (text: string) => void;
+};
 
 /**
  * SSE chat hook: one POST /chat per turn, events parsed line by line.
@@ -132,6 +156,8 @@ export function useChat() {
     const notice = (msg: string) =>
       setMessages((prev) => [...prev, { id: ++nextId, role: "system", text: msg }]);
 
+    hush();
+    let reply = "";  // the answer text without the Sources line, for reading aloud
     setStatus("streaming");
     setTurn({ question: text, retrieval: null, trace: null });
     const controller = new AbortController();
@@ -161,6 +187,7 @@ export function useChat() {
           }));
           break;
         case "token":
+          if (!event.text.startsWith("\n\nSources:")) reply += event.text;
           updateAgent((m) => ({ ...m, text: m.text + event.text }));
           break;
         case "retrieval":
@@ -202,6 +229,7 @@ export function useChat() {
         flush(decoder.decode(value, { stream: true }));
       }
       flush(decoder.decode());
+      if (channel === "voice") speak(reply);
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
         notice("Could not reach the support service. Please try again in a moment.");
@@ -228,12 +256,14 @@ export function useChat() {
   }, []);
 
   const stop = useCallback(() => {
+    hush();
     stoppedRef.current = true;
     abortRef.current?.abort();
   }, []);
 
   /** Forget the session: the next message starts a fresh, unverified one. */
   const reset = useCallback(() => {
+    hush();
     abortRef.current?.abort();
     sessionStorage.removeItem(SESSION_KEY);
     sessionRef.current = null;
@@ -242,5 +272,22 @@ export function useChat() {
     setVerified(null);
   }, []);
 
-  return { messages, status, turn, verified, send, stop, reset };
+  const bridge: ChatBridge = useMemo(() => ({
+    getSession: () => sessionRef.current,
+    setSession: (id: string) => {
+      sessionRef.current = id;
+      sessionStorage.setItem(SESSION_KEY, id);
+    },
+    addMessage: (m) => {
+      const id = ++nextId;
+      setMessages((prev) => [...prev, { ...m, id }]);
+      return id;
+    },
+    updateMessage: (id, fn) => setMessages((prev) => prev.map((m) => (m.id === id ? fn(m) : m))),
+    setTurn,
+    setVerified,
+    notice: (text: string) => setMessages((prev) => [...prev, { id: ++nextId, role: "system", text }]),
+  }), []);
+
+  return { messages, status, turn, verified, send, stop, reset, bridge };
 }

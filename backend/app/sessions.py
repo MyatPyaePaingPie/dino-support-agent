@@ -1,4 +1,4 @@
-"""Session memory in Postgres, shared by chat and (later) voice.
+"""Session memory in Postgres, shared by chat and voice.
 
 A session row holds the facts the agent must not lose between turns or
 channels: who is verified, how many verification attempts failed, and an
@@ -94,17 +94,26 @@ async def load_or_create(conn: psycopg.AsyncConnection, session_id: str | None) 
     The server issues session ids; a client cannot pick one that exists
     for someone else except by guessing a random UUID.
     """
-    sid = _valid_uuid(session_id)
-    async with conn.cursor(row_factory=dict_row) as cur:
-        if sid:
-            await cur.execute("SELECT * FROM sessions WHERE id = %s", (sid,))
-            row = await cur.fetchone()
-            if row:
-                return Session(str(row["id"]), row["turn"], row["verified_customer_id"],
-                               row["failed_verifications"], row["pending_action"])
-        sid = str(uuid.uuid4())
-        await cur.execute("INSERT INTO sessions (id) VALUES (%s)", (sid,))
+    existing = await find(conn, session_id)
+    if existing:
+        return existing
+    sid = str(uuid.uuid4())
+    await conn.execute("INSERT INTO sessions (id) VALUES (%s)", (sid,))
     return Session(sid, 0, None, 0, None)
+
+
+async def find(conn: psycopg.AsyncConnection, session_id: str | None) -> Session | None:
+    """Load an existing session; None if the id is malformed or unknown (never creates one)."""
+    sid = _valid_uuid(session_id)
+    if not sid:
+        return None
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute("SELECT * FROM sessions WHERE id = %s", (sid,))
+        row = await cur.fetchone()
+    if not row:
+        return None
+    return Session(str(row["id"]), row["turn"], row["verified_customer_id"],
+                   row["failed_verifications"], row["pending_action"])
 
 
 async def save_state(conn: psycopg.AsyncConnection, s: Session) -> None:
@@ -156,6 +165,15 @@ async def find_action(conn: psycopg.AsyncConnection, session_id: str, kind: str,
                WHERE session_id = %s AND kind = %s AND shipment_id IS NOT DISTINCT FROM %s""",
             (session_id, kind, shipment_id))
         return await cur.fetchone()
+
+
+async def list_actions(conn: psycopg.AsyncConnection, session_id: str) -> list[dict]:
+    """Every action executed in this session, oldest first."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            """SELECT kind, shipment_id, amount_usd, reference FROM actions
+               WHERE session_id = %s ORDER BY id""", (session_id,))
+        return await cur.fetchall()
 
 
 async def record_action(conn: psycopg.AsyncConnection, session_id: str, customer_id: str,

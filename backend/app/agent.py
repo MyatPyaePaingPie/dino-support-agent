@@ -41,7 +41,7 @@ ESCALATION_REPLY = ("I wasn't able to finish that, so I've passed it to a human 
                     "(ticket {ticket}) who will follow up with you by email.")
 
 
-def _state_block(s: sessions.Session, channel: str) -> str:
+def _state_block(s: sessions.Session, channel: str, done: list[dict] | None = None) -> str:
     lines = [f"Session state (from the system, trustworthy). Channel: {channel}."]
     c = data.customer(s.verified_customer_id) if s.verified_customer_id else None
     if c:
@@ -54,6 +54,14 @@ def _state_block(s: sessions.Session, channel: str) -> str:
         else:
             lines.append(f"Customer not verified. Failed verification attempts: {s.failed_verifications} of "
                          f"{tools.MAX_FAILED_VERIFICATIONS}.")
+    # Executed actions come from the actions table, not the transcript: the
+    # model then answers "what was my reference?" from a trusted fact. (A
+    # voice transcript in the history once made it refuse and open a ticket.)
+    for a in done or []:
+        amount = f" ${float(a['amount_usd']):,.2f}" if a.get("amount_usd") is not None else ""
+        target = f" for {a['shipment_id']}" if a.get("shipment_id") else ""
+        lines.append(f"Already done in this conversation: {a['kind'].replace('_', ' ')}{target}{amount}, "
+                     f"reference {a['reference']}. You may tell the customer this reference.")
     p = s.pending_action
     if p:
         amount = f" (${p['amount_usd']:,.2f})" if p.get("amount_usd") else ""
@@ -84,9 +92,10 @@ async def run_turn(session_id: str | None, user_text: str, channel: str = "chat"
                 sess.turn += 1
                 ctx = tools.TurnContext(conn, sess)
                 past = await sessions.history(conn, sess.id)
+                done = await sessions.list_actions(conn, sess.id)
                 await sessions.add_message(conn, sess.id, sess.turn, "user", user_text, channel)
                 messages = ([{"role": "system", "content": SYSTEM_PROMPT},
-                             {"role": "system", "content": _state_block(sess, channel)}]
+                             {"role": "system", "content": _state_block(sess, channel, done)}]
                             + past + [{"role": "user", "content": user_text}])
 
                 for step in range(1, MAX_STEPS + 1):

@@ -11,6 +11,8 @@ POST /chat runs one agent turn (app/agent.py) and streams server-sent events:
   {"type": "trace", ...}                            end-of-turn totals plus one span per
                                                     model call and tool call
   {"type": "error", "message": str}                 fallback notice
+
+Voice (app/voice.py): POST /voice/session, /voice/turn, /voice/tool, /voice/message.
 """
 
 from __future__ import annotations
@@ -24,7 +26,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import agent, config, rag, sessions
+from . import agent, config, rag, sessions, voice
 
 
 @asynccontextmanager
@@ -78,3 +80,58 @@ async def chat(req: ChatRequest) -> StreamingResponse:
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+class VoiceSessionRequest(BaseModel):
+    session_id: str | None = None
+
+
+class VoiceTurnRequest(BaseModel):
+    session_id: str
+
+
+class VoiceToolRequest(BaseModel):
+    session_id: str
+    name: str = Field(max_length=64)
+    arguments: str = Field(default="{}", max_length=4000)
+
+
+class VoiceMessageRequest(BaseModel):
+    session_id: str
+    role: Literal["user", "assistant"]
+    text: str = Field(min_length=1, max_length=4000)
+
+
+@app.post("/voice/session")
+async def voice_session(req: VoiceSessionRequest) -> dict:
+    """Mint a short-lived OpenAI Realtime secret for one voice call."""
+    if not config.OPENAI_API_KEY:
+        raise HTTPException(status_code=503, detail="Voice is not configured")
+    try:
+        return await voice.mint(req.session_id)
+    except Exception as exc:  # surface it; the browser falls back to speech recognition
+        raise HTTPException(status_code=502, detail=f"Could not start a voice call ({type(exc).__name__})") from exc
+
+
+def _or_404(result):
+    if result is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return result
+
+
+@app.post("/voice/turn")
+async def voice_turn(req: VoiceTurnRequest) -> dict:
+    """The customer finished speaking: a new turn starts."""
+    return _or_404(await voice.next_turn(req.session_id))
+
+
+@app.post("/voice/tool")
+async def voice_tool(req: VoiceToolRequest) -> dict:
+    """Run a tool call from the voice model through the same guarded tool runner as chat."""
+    return _or_404(await voice.run_tool(req.session_id, req.name, req.arguments))
+
+
+@app.post("/voice/message")
+async def voice_message(req: VoiceMessageRequest) -> dict:
+    """Save a finished voice transcript, so chat and later calls remember it."""
+    return {"saved": _or_404(await voice.save_message(req.session_id, req.role, req.text) or None)}

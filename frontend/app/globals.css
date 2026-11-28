@@ -108,6 +108,22 @@ button.mic:hover:not(:disabled) { border-color: var(--amber); color: var(--amber
 button.mic.listening { color: var(--ink); background: var(--amber); border-color: var(--amber); }
 button.mic.listening::after { content: ""; position: absolute; inset: -6px; border-radius: 50%;
   border: 2px solid var(--amber); animation: pulse 1.3s ease-out infinite; }
+button.call { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  color: var(--cream); background: var(--forest-deep); border-color: var(--forest-line); }
+button.call:hover:not(:disabled) { border-color: var(--amber); color: var(--amber-soft); }
+button.call.on { color: var(--cream); background: var(--danger); border-color: var(--danger); }
+
+/* live voice call bar */
+.voicebar { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding: 8px 12px;
+  border: 1px solid var(--amber-deep); border-radius: var(--radius); background: var(--forest-deep); flex-wrap: wrap; }
+.voicebar .state { font-size: 14px; color: var(--amber-soft); min-width: 12em; }
+.voicebar .wave { flex: 1; min-width: 120px; height: 40px; }
+.voicebar .timer { font-variant-numeric: tabular-nums; font-size: 13px; }
+.voicebar .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--moss); flex: none; }
+.voicebar .dot.user { background: var(--leaf); animation: blink 0.8s infinite; }
+.voicebar .dot.agent { background: var(--amber); animation: blink 0.8s infinite; }
+button.end { padding: 8px 14px; font-weight: 600; color: var(--cream); background: var(--danger); border-color: var(--danger); }
+button.end:hover { background: #d8684d; }
 @keyframes pulse { from { transform: scale(0.9); opacity: 0.9; } to { transform: scale(1.35); opacity: 0; } }
 
 /* observability drawer */

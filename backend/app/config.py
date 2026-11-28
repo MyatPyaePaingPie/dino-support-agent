@@ -24,7 +24,7 @@ DATA_DIR = Path(os.environ.get("DATA_DIR", str(REPO_ROOT / "data")))
 SEED_DIR = Path(os.environ.get("SEED_DIR", str(DATA_DIR / "seed_policies")))
 
 # Comma-separated browser origins allowed to call the API (CORS).
-# Local dev default; production sets the Vercel URL(s).
+# Local dev default; production sets the Cloudflare URL.
 CORS_ORIGINS = [
     o.strip()
     for o in os.environ.get("CORS_ORIGINS", "http://localhost:3000").split(",")
@@ -72,6 +72,20 @@ PRICES_PER_1M = {
 # after generation is the second safety net, not this threshold alone.
 RAG_ANSWER_THRESHOLD = float(os.environ.get("RAG_ANSWER_THRESHOLD", "0.40"))
 RAG_ESCALATE_THRESHOLD = float(os.environ.get("RAG_ESCALATE_THRESHOLD", "0.30"))
+
+# Real-time voice (app/voice.py). gpt-realtime-mini: the cheaper Realtime
+# model, chosen 2026-11-28 to fit the $25 key cap; short support calls do
+# not need the full model. Each call is capped at VOICE_MAX_SECONDS.
+REALTIME_MODEL = os.environ.get("REALTIME_MODEL", "gpt-realtime-mini")
+REALTIME_VOICE = os.environ.get("REALTIME_VOICE", "marin")
+REALTIME_TRANSCRIBE_MODEL = os.environ.get("REALTIME_TRANSCRIBE_MODEL", "gpt-4o-mini-transcribe")
+VOICE_MAX_SECONDS = int(os.environ.get("VOICE_MAX_SECONDS", "300"))
+# USD per 1M tokens for REALTIME_MODEL. Text rates are from OpenAI's
+# gpt-realtime-mini model page (2026-11-28). Audio rates are the ones OpenAI
+# lists for gpt-realtime-2.1-mini; the mini page did not show audio rates,
+# so treat them as an estimate. Transcription is billed separately and is
+# not included in the drawer's voice cost.
+REALTIME_PRICES_PER_1M = {"text_in": 0.60, "text_out": 2.40, "audio_in": 10.00, "audio_out": 20.00}
 
 API_PORT = int(os.environ.get("API_PORT", "8000"))
 
