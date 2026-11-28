@@ -21,18 +21,19 @@ import json
 from contextlib import asynccontextmanager
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import agent, config, rag, sessions, voice
+from . import agent, budget, config, rag, sessions, voice
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     async with await rag.connect() as conn:  # create session tables once, at startup
         await sessions.ensure_schema(conn)
+        await budget.ensure_schema(conn)
     yield
 
 
@@ -72,9 +73,21 @@ async def get_session(session_id: str) -> dict:
     return t
 
 
+async def _guard(request: Request, kind: str, limit: int, window_s: float,
+                 session_id: str | None, voice: bool = False) -> None:
+    """Refuse with 429 (and a message the UI shows) before any money is spent."""
+    if budget.rate_limited(budget.client_ip(request.headers, request.client and request.client.host),
+                           kind, limit, window_s):
+        raise HTTPException(status_code=429, detail="You're sending messages very quickly. Please wait a "
+                                                    "moment and try again.")
+    if msg := await budget.check(session_id, voice=voice):
+        raise HTTPException(status_code=429, detail=msg)
+
+
 @app.post("/chat")
-async def chat(req: ChatRequest) -> StreamingResponse:
+async def chat(req: ChatRequest, request: Request) -> StreamingResponse:
     """Run one agent turn and stream its events."""
+    await _guard(request, "chat", config.RATE_LIMIT_CHAT_PER_MIN, 60, req.session_id)
     return StreamingResponse(
         _sse(agent.run_turn(req.session_id, req.message, req.channel)),
         media_type="text/event-stream",
@@ -103,10 +116,11 @@ class VoiceMessageRequest(BaseModel):
 
 
 @app.post("/voice/session")
-async def voice_session(req: VoiceSessionRequest) -> dict:
+async def voice_session(req: VoiceSessionRequest, request: Request) -> dict:
     """Mint a short-lived OpenAI Realtime secret for one voice call."""
     if not config.OPENAI_API_KEY:
         raise HTTPException(status_code=503, detail="Voice is not configured")
+    await _guard(request, "voice", config.RATE_LIMIT_VOICE_PER_HOUR, 3600, req.session_id, voice=True)
     try:
         return await voice.mint(req.session_id)
     except Exception as exc:  # surface it; the browser falls back to speech recognition

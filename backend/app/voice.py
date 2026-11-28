@@ -33,7 +33,7 @@ import hashlib
 import json
 import time
 
-from . import agent, config, llm, rag, sessions, tools
+from . import agent, budget, config, llm, rag, sessions, tools
 
 VOICE_GRACE_S = 60
 
@@ -110,6 +110,8 @@ async def mint(session_id: str | None) -> dict:
         extra_headers={"OpenAI-Safety-Identifier": hashlib.sha256(sess.id.encode()).hexdigest()[:64]},
     )
     _call_started[sess.id] = time.monotonic()
+    # Voice usage is only visible to the browser, so reserve a full call's cost up front.
+    await budget.charge(sess.id, config.VOICE_CALL_RESERVE_USD, voice_call=True)
     return {"session_id": sess.id, "client_secret": secret.value, "expires_at": secret.expires_at,
             "model": config.REALTIME_MODEL, "max_seconds": config.VOICE_MAX_SECONDS,
             "verified_customer_id": sess.verified_customer_id,
@@ -175,7 +177,10 @@ async def run_tool(session_id: str, name: str, arguments: str) -> dict | None:
                 result, ms, attempts = await tools.run_tool(ctx, name, args)
             await sessions.save_state(conn, sess)
             await conn.commit()
-    return _reply(name, result, ms, attempts, ctx)
+    reply = _reply(name, result, ms, attempts, ctx)
+    embed = sum(r.retrieval.embed_cost_usd for r in ctx.policy_answers if r.retrieval)
+    await budget.charge(session_id, sum(s.get("cost_usd", 0) for s in reply["spans"]) + embed)
+    return reply
 
 
 def _reply(name: str, result: tools.ToolResult, ms: int, attempts: int,

@@ -45,7 +45,10 @@ async function post(path: string, body: object) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!r.ok) throw new Error(`${path} returned ${r.status}`);
+  if (!r.ok) {
+    const detail = await r.json().then((j) => j.detail).catch(() => null);
+    throw Object.assign(new Error(detail ?? `${path} returned ${r.status}`), { status: r.status });
+  }
   return r.json();
 }
 
@@ -321,6 +324,7 @@ export function useVoice(bridge: ChatBridge) {
       await pc.setRemoteDescription({ type: "answer", sdp: await answer.text() });
     } catch (e) {
       end();
+      if ((e as { status?: number }).status === 429) return bridge.notice((e as Error).message);
       bridge.notice(stage === "mic"
         ? "Microphone access was blocked. Allow it in your browser to talk live, or type instead."
         : `Live voice is unavailable right now (${(e as Error).message}). Tap the mic button to speak a `
