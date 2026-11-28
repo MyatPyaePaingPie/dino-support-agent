@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useChat } from "../lib/useChat";
 import MicButton from "../components/MicButton";
 import ObservabilityDrawer from "../components/ObservabilityDrawer";
+import Waveform from "../components/Waveform";
+import { useVoice } from "../lib/useVoice";
 
 const STARTERS = [
   "I'm Ava Chen, customer C-1001. My hatchling DD-50001 arrived late. Can I get a credit?",
@@ -11,10 +13,14 @@ const STARTERS = [
   "Do you ship carnivores on the Basic plan?",
 ];
 
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
 const STEP_ICON: Record<string, string> = { running: "◌", ok: "✓", failed: "✕", info: "·", warn: "!" };
 
 export default function ChatPage() {
-  const { messages, status, turn, verified, send, stop, reset } = useChat();
+  const { messages, status, turn, verified, send, stop, reset, bridge } = useChat();
+  const voice = useVoice(bridge);
+  const live = voice.status !== "idle";
   const [input, setInput] = useState("");
   const [heard, setHeard] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
@@ -30,7 +36,8 @@ export default function ChatPage() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || busy) return;
-    send(input.trim(), "chat");
+    if (voice.status === "live") voice.sendText(input.trim());  // typed during a call: into the call
+    else send(input.trim(), "chat");
     setInput("");
   };
 
@@ -46,7 +53,7 @@ export default function ChatPage() {
           <span className={`badge ${verified ? "on" : ""}`}>
             {verified ? `Verified · ${verified}` : "Not verified"}
           </span>
-          <button type="button" className="ghost" onClick={reset} disabled={busy}>
+          <button type="button" className="ghost" onClick={() => { voice.end(); reset(); }} disabled={busy}>
             New conversation
           </button>
         </div>
@@ -89,17 +96,44 @@ export default function ChatPage() {
         <div ref={endRef} />
       </section>
 
+      {live && (
+        <div className="voicebar" role="status">
+          <span className={`dot ${voice.speaking ?? ""}`} aria-hidden="true" />
+          <span className="state">
+            {voice.status === "connecting" ? "Connecting…"
+              : voice.speaking === "user" ? "Listening…"
+              : voice.speaking === "agent" ? "Agent speaking (talk to interrupt)"
+              : "Live call: just talk"}
+          </span>
+          <Waveform mic={voice.analysers.mic} agent={voice.analysers.agent} />
+          <span className="muted timer">{clock(voice.elapsed)} / {clock(voice.maxSeconds)}</span>
+          <button type="button" className="end" onClick={voice.end}>End call</button>
+        </div>
+      )}
+
       <form className="composer" onSubmit={submit}>
         <input
           value={heard || input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder={heard ? "" : "Write a message, or tap the mic…"}
+          placeholder={heard ? "" : live ? "On a call. You can also type here…" : "Write a message, or tap the mic…"}
           disabled={busy}
           readOnly={!!heard}
           className={heard ? "hearing" : ""}
           aria-label="Message"
         />
-        <MicButton onInterim={setHeard} onFinal={(t) => send(t, "voice")} disabled={busy} />
+        <MicButton onInterim={setHeard} onFinal={(t) => send(t, "voice")} disabled={busy || live} />
+        <button
+          type="button"
+          className={`call ${live ? "on" : ""}`}
+          onClick={live ? voice.end : voice.start}
+          disabled={busy || voice.status === "connecting"}
+          aria-label={live ? "End the voice call" : "Start a live voice call"}
+          title={live ? "End the voice call" : "Live voice call (talk and interrupt)"}
+        >
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z" />
+          </svg>
+        </button>
         {busy ? (
           <button type="button" className="send stop" onClick={stop}>
             Stop
