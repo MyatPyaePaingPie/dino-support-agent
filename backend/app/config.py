@@ -87,6 +87,16 @@ VOICE_MAX_SECONDS = int(os.environ.get("VOICE_MAX_SECONDS", "300"))
 # not included in the drawer's voice cost.
 REALTIME_PRICES_PER_1M = {"text_in": 0.60, "text_out": 2.40, "audio_in": 10.00, "audio_out": 20.00}
 
+# Cost guards (app/budget.py). The key has a hard $25 cap and the demo is
+# public. A chat turn costs about $0.003-0.01; a 5-minute voice call about
+# $0.20, so each call reserves VOICE_CALL_RESERVE_USD up front.
+DAILY_BUDGET_USD = float(os.environ.get("DAILY_BUDGET_USD", "3.00"))
+SESSION_BUDGET_USD = float(os.environ.get("SESSION_BUDGET_USD", "1.00"))
+VOICE_CALL_RESERVE_USD = float(os.environ.get("VOICE_CALL_RESERVE_USD", "0.25"))
+VOICE_CALLS_PER_SESSION = int(os.environ.get("VOICE_CALLS_PER_SESSION", "3"))
+RATE_LIMIT_CHAT_PER_MIN = int(os.environ.get("RATE_LIMIT_CHAT_PER_MIN", "12"))
+RATE_LIMIT_VOICE_PER_HOUR = int(os.environ.get("RATE_LIMIT_VOICE_PER_HOUR", "6"))
+
 API_PORT = int(os.environ.get("API_PORT", "8000"))
 
 # Test hook: when "1", mock tools raise a simulated failure so the

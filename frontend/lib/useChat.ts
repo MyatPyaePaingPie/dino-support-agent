@@ -74,7 +74,7 @@ export type Turn = {
   question: string;
   retrieval: Retrieval | null;
   trace: Trace | null;
-  ended?: "stopped" | "unreachable";   // finished without a trace
+  ended?: "stopped" | "unreachable" | "limited";   // finished without a trace
   voice?: boolean;                     // a live-voice turn (trace built in the browser)
 };
 
@@ -210,6 +210,12 @@ export function useChat() {
         body: JSON.stringify({ message: text, session_id: sessionRef.current, channel }),
         signal: controller.signal,
       });
+      if (res.status === 429) {  // rate limit or budget: the server says why, show that
+        const detail = await res.json().then((j) => j.detail).catch(() => null);
+        notice(detail ?? "The assistant is busy right now. Please try again in a moment.");
+        setTurn((t) => (t ? { ...t, ended: "limited" } : t));
+        return;
+      }
       if (!res.ok || !res.body) throw new Error(`Backend returned ${res.status}`);
 
       const reader = res.body.getReader();

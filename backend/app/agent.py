@@ -18,7 +18,7 @@ import json
 import time
 from typing import AsyncIterator
 
-from . import config, data, llm, rag, sessions, tools
+from . import budget, config, data, llm, rag, sessions, tools
 
 MAX_STEPS = 6
 MAX_TOOL_CALLS_PER_STEP = 4
@@ -166,7 +166,10 @@ async def run_turn(session_id: str | None, user_text: str, channel: str = "chat"
         yield {"type": "error", "message": f"Something went wrong ({type(exc).__name__}). Please try again."}
         raise
     finally:
-        yield _trace(started, spans, outcome, ctx)
+        trace = _trace(started, spans, outcome, ctx)
+        # Charged even when the turn rolled back (Stop, error): the model calls happened.
+        budget.charge_later(ctx.session.id if ctx else None, trace["cost_usd"])
+        yield trace
         yield {"type": "status", "step": "done", "detail": "Complete."}
 
 
