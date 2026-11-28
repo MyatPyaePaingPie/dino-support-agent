@@ -6,12 +6,16 @@ works, and the cost or risk it carries.
 
 ## Done (live)
 - RAG over policies: hybrid search, confidence gate (answer >= 0.40, escalate < 0.30), grounded JSON answers with verified citations.
-- Agent loop: 11 guarded tools, two-phase actions (confirm in a later turn), verification lockout, step limit with escalation to a ticket.
+- Agent loop: 9 guarded tools, two-phase actions (confirm in a later turn), verification lockout, step limit with escalation to a ticket.
 - Session memory in Postgres, shared by chat and voice channels; restore after reload.
 - Observability drawer: spans, latency, tokens, cost, actions, tickets, retrieval table.
-- Evals: agent 16/16, answers 26/26 in-scope + 8/8 declined, 25 unit tests.
+- Evals: agent 16/16 (11-26), answers 29/29 in-scope + 8/8 declined + 2/2 near misses (11-28), 31 unit tests.
+- Real-time voice over WebRTC through the same guarded tools (PR #7, 11-28).
+- Cost guards: per-IP rate limit, per-session budget, daily spend cap (PR #11, 11-28).
+- Starter prompts carry no customer IDs; demo accounts are in the README (PR #12, 11-28).
+- README: architecture, retrieval, guards, evals and their caveat, trade-offs.
 
-## 1. Real-time voice (Nov 29)
+## 1. Real-time voice (done, PR #7)
 The agent listens and talks back, and you can interrupt it.
 
 - `POST /voice/session` on the backend mints an OpenAI Realtime ephemeral key (short-lived; the real key never reaches the browser). It also returns the session id and the same system prompt and tool list the chat agent uses.
@@ -26,13 +30,13 @@ Done when: a spoken credit request is verified, proposed, and confirmed by voice
 
 Risk: policy answers by voice. The voice model may paraphrase a grounded answer; the plan is that it reads `search_policies` output and the eval checks a voice transcript for the cited facts.
 
-## 2. Resilience and cost guards (Nov 30)
+## 2. Resilience and cost guards (cost guards done, PR #11; failure toggle not built)
 - A "simulate failure" toggle in the UI (uses `SIMULATE_TOOL_FAILURE`) to demo retries, model fallback, and the escalation path.
 - Per-IP rate limit, a per-session token budget, and a daily spend cap that turns the agent into "please try later" instead of spending past the OpenAI cap.
 - Multi-instance note: the per-session lock is in-process; document `SELECT ... FOR UPDATE` as the scale-out path.
 
 ## 3. Production hygiene (Dec 1)
-- Separate the dev and production databases (today local dev writes to the live DB, so a re-seed changes production at once).
+- Separate the dev and production databases: decided 11-28 to keep one database and document the trade-off in the README; clear test data before submission.
 - Mixed-topic retrieval: a question that spans two policies can lose one section; test a per-section query split or a larger candidate pool.
 - Restored conversations come back without their step timelines; store the steps with the message.
 
