@@ -31,6 +31,8 @@ export type RetrievalHit = {
 export type Retrieval = {
   decision: "answer" | "clarify" | "escalate";
   best_similarity: number;
+  answer_status?: "answered" | "clarify" | "escalated";
+  reason?: string;            // why the answer step declined or asked to clarify
   thresholds: { answer: number; escalate: number };
   hits: RetrievalHit[];
 };

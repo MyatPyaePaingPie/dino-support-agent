@@ -158,6 +158,24 @@
       "sources": [
         "weather-and-natural-disruptions.md"
       ]
+    },
+    {
+      "q": "How long do I have to report an injured raptor?",
+      "sources": [
+        "damaged-and-lost-shipments.md"
+      ]
+    },
+    {
+      "q": "How long does a customer have to report an injured raptor shipment? Include any reporting deadline and whether it differs by species or stage.",
+      "sources": [
+        "damaged-and-lost-shipments.md"
+      ]
+    },
+    {
+      "q": "My triceratops hatchling arrived with a hurt leg. What is the deadline to claim?",
+      "sources": [
+        "damaged-and-lost-shipments.md"
+      ]
     }
   ],
   "out_of_scope": [
@@ -184,6 +202,20 @@
     },
     {
       "q": "How do I bake sourdough bread?"
+    }
+  ],
+  "near_miss": [
+    {
+      "q": "How long do I have to report an injured parrot?",
+      "sources": [
+        "restricted-species-and-permits.md"
+      ]
+    },
+    {
+      "q": "My cat arrived injured. How long do I have to file a damage claim?",
+      "sources": [
+        "restricted-species-and-permits.md"
+      ]
     }
   ]
 }

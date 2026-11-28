@@ -128,7 +128,7 @@ async def run_turn(session_id: str | None, user_text: str, channel: str = "chat"
                             if name == "search_policies" and ctx.policy_answers:
                                 r = ctx.policy_answers[-1]
                                 if r.retrieval:
-                                    yield _retrieval_event(r.retrieval)
+                                    yield _retrieval_event(r)
                                 if r.llm_call:
                                     spans.append({**_span_llm(0, r.llm_call), "name": "grounded answer"})
                         messages.append({"role": "tool", "tool_call_id": tc["id"],
@@ -161,8 +161,12 @@ async def run_turn(session_id: str | None, user_text: str, channel: str = "chat"
         yield {"type": "status", "step": "done", "detail": "Complete."}
 
 
-def _retrieval_event(r) -> dict:
+def _retrieval_event(answer) -> dict:
+    # answer_status/reason say what the answer step did after the gate, so a
+    # decline can be told apart: model said not covered, or cited nothing.
+    r = answer.retrieval
     return {"type": "retrieval", "decision": r.decision, "best_similarity": round(r.best_similarity, 3),
+            "answer_status": answer.status, "reason": answer.reason,
             "thresholds": {"answer": config.RAG_ANSWER_THRESHOLD, "escalate": config.RAG_ESCALATE_THRESHOLD},
             "hits": [{"chunk_id": h.chunk_id, "title": h.title, "section": h.section,
                       "similarity": round(h.similarity, 3), "vector_rank": h.vector_rank,
