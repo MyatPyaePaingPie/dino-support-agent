@@ -7,9 +7,13 @@ import ObservabilityDrawer from "../components/ObservabilityDrawer";
 import Waveform from "../components/Waveform";
 import { useVoice } from "../lib/useVoice";
 
+// No customer or shipment IDs here: a support page that hands out real
+// account details would undercut the identity check. Clicking an account
+// question shows that check instead (the agent asks who you are first).
+// Demo IDs live in the README.
 const STARTERS = [
-  "I'm Ava Chen, customer C-1001. My hatchling DD-50001 arrived late. Can I get a credit?",
-  "Marcus Webb, C-1002. My egg DD-50003 arrived cracked.",
+  "My hatchling arrived late. Can I get a credit?",
+  "Where is my shipment right now?",
   "Do you ship carnivores on the Basic plan?",
 ];
 
