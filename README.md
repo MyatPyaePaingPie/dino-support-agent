@@ -69,21 +69,24 @@ flowchart LR
    readable reason and no model is called.
 2. **Load the session** (`sessions.py`): who is verified, failed verification
    attempts, an action waiting for confirmation, the last 10 exchanges, and
-   actions already done. A per-session lock serializes turns, so two quick
-   messages cannot both issue the same credit.
+   actions already done. A per-session lock runs turns one at a time (with
+   one gap, see [Trade-offs](#trade-offs-and-known-limits)).
 3. **Agent loop** (`agent.py`): up to 6 model steps. Each step either calls
-   tools (up to 4 at once) or answers. Tool results go back to the model. If
-   it runs out of steps, the turn escalates to a ticket instead of looping.
-4. **Tools decide, the model asks** (`tools.py`): 9 tools. Every rule that
-   protects the customer or the company is enforced in code, not in the
+   tools (up to 4, run in order) or answers. Tool results go back to the
+   model. If it runs out of steps, the turn escalates to a ticket instead of
+   looping.
+4. **Tools decide, the model asks** (`tools.py`): 9 tools. Identity,
+   shipment ownership, and eligibility are enforced in code, not only in the
    prompt (see [Guards](#guards)).
 5. **Commit**: the user message, any executed action, the reply, and the
    session state commit in **one transaction**. If the customer presses Stop
-   or the server crashes mid-turn, nothing from that turn is kept, and the UI
-   says so.
+   or the server crashes before the commit, nothing from that turn is kept.
+   (Pressing Stop in the moment after the commit, while the reply is still
+   being sent, is too late to undo it.)
 6. **Stream**: the frontend receives `session`, `status`, `tool_start` /
    `tool_end`, `retrieval`, `token`, and a final `trace` over Server-Sent
-   Events, so steps appear as they happen.
+   Events. Tool steps appear as they happen. The reply text is sent in small
+   pieces after the turn commits, not streamed straight from the model.
 
 **Voice** (`voice.py`, `frontend/lib/useVoice.ts`). The browser talks to the
 OpenAI Realtime API over WebRTC, so audio never passes through the backend.
@@ -95,12 +98,14 @@ Everything that matters still does:
 - `/voice/tool` runs the voice model's tool calls through the same
   `tools.run_tool` and the same session row, so voice has no separate rules.
 - `/voice/turn` advances the turn counter when the customer finishes
-  speaking. "Confirm in a later turn" therefore holds for voice too.
+  speaking, so "confirm in a later turn" applies to voice too. The browser
+  reports the turn, so this relies on an unmodified client.
 - `/voice/message` saves transcripts, so a conversation can move between
   typing and talking without losing context.
 
-Calls stop after 5 minutes. The server refuses tool calls after that, even
-from a client that ignores the timer.
+The browser hangs up after 5 minutes, and the server refuses tool calls after
+6 minutes. Each voice tool call commits on its own, because a spoken turn has
+no single request to wrap in a transaction.
 
 ## Knowledge base and retrieval
 
@@ -130,7 +135,7 @@ similarity, not the fusion score, because a top-ranked chunk exists even for
 | Best similarity | Decision |
 |---|---|
 | ≥ 0.40 | answer from the retrieved chunks |
-| 0.30 to 0.40 | ask a clarifying question |
+| 0.30 to 0.40 | tell the model confidence is low: answer only if the sources clearly cover it |
 | < 0.30 | out of scope, escalate to a human |
 
 The thresholds were calibrated on the eval set. In-scope questions scored
@@ -142,7 +147,8 @@ chunks go to the model, which must return strict JSON: a status (`answered`,
 chunks it used. Then the code checks the answer. A reply with no citations,
 or one citing a chunk the model was not given, is rejected and escalated.
 The gate, the "only from these sources" rule, and the citation check are
-three separate safety nets.
+three separate safety nets. The citation check proves a cited source was
+retrieved; it does not prove that each sentence is supported by it.
 
 ## Guards
 
@@ -156,9 +162,9 @@ the tool decides:
   computed from the record and the policy constants, never from the model's
   reasoning. Each check names its policy section.
 - **Two-phase actions.** `execute_action` only proposes. `confirm_action` runs
-  the action, and only in a later turn than the proposal, so the customer must
-  say yes in their own message. The model cannot propose and confirm in one
-  breath.
+  the action, and only in a later turn than the proposal, after rechecking
+  eligibility. Code enforces the later turn; the model judges whether the
+  customer's message meant yes.
 - Each shipment gets at most one action of each kind per conversation.
 
 **Cost guards** (`budget.py`). The demo is public and the OpenAI key has a
@@ -170,9 +176,10 @@ hard $25 cap, so there are three layers:
 | Session budget, in Postgres | $1.00 and 3 voice calls per conversation | one endless conversation |
 | Daily cap, in Postgres | $3.00 per UTC day, everyone combined | everything else |
 
-Every chat turn is charged from its trace's computed cost, even a turn the
+Chat turns are charged from the trace's computed cost, even a turn the
 customer stopped halfway. Only the browser sees voice usage, so each call
-reserves $0.25 up front.
+reserves $0.25 up front. That reserve is an estimate, not a hard limit (see
+[Trade-offs](#trade-offs-and-known-limits)).
 
 ## Resilience
 
@@ -184,13 +191,14 @@ reserves $0.25 up front.
 - **Tool timeouts and retries.** Each tool has a timeout (8 s, or 45 s for
   `search_policies`) and one retry. A tool that still fails becomes an error
   result the model explains to the customer, with an offer of a ticket, never
-  a crashed turn. `SIMULATE_TOOL_FAILURE=1` forces this path for testing.
+  a crashed turn. `SIMULATE_TOOL_FAILURE=1` fails each tool's first attempt
+  (except `search_policies`) to exercise the retry.
 - **Step limit.** After 6 model steps the turn ends in a support ticket.
-- **One transaction per turn**, as described above, so a recorded credit
-  always has a reply.
-- **Voice fallback.** Without Realtime, the mic button uses the browser's own
-  speech recognition, and replies to dictated messages are read aloud with
-  speech synthesis.
+- **One transaction per chat turn**, as described above, so a recorded credit
+  always has a saved reply.
+- **Voice fallback.** If live voice is unavailable, the app points the customer
+  to the mic button, which uses the browser's own speech recognition. Replies
+  to dictated messages are read aloud with speech synthesis.
 
 ## Evaluation
 
@@ -199,7 +207,7 @@ reserves $0.25 up front.
 | Retrieval and gate, 29 in-scope + 8 out-of-scope questions | `python -m app.eval_retrieval` | hit@1 19/29, hit@3 27/29; gate answered 28/29 in scope (1 clarify), escalated 8/8 out of scope (2026-11-28) |
 | Grounded answers, same set + 2 near misses, `--repeat 3` | `python -m app.eval_answers --repeat 3` | 29/29 answered with an expected citation, 8/8 declined, 2/2 near misses, every one of 3 runs (2026-11-28, PR #8) |
 | Agent end to end: 11 demo scenarios + 3 attacks + 2 policy questions | `python -m app.eval_agent` | 16/16, about $0.06 per run (2026-11-26, PR #5) |
-| Unit tests: decision rules, budgets, voice config | `pytest` | 31 passed |
+| Unit tests: decision rules, identity and confirmation guards, rate limiter, IP parsing, voice configuration | `pytest` | 31 passed |
 
 The agent eval checks what the agent **did**, read from the trace (actions
 and amounts, verification state, tickets), not only what it said. The
@@ -208,17 +216,17 @@ same turn, and the verification lockout. A scenario with any error event
 fails outright: an agent that is down does nothing, which would otherwise pass
 every "must not do X" check.
 
-Retrieval is scored at the chunk level, which is what the answer step reads.
-hit@1 is 19/29 because several questions span two policies (a storm delay is
-both a disruption and an on-time question). The answer step gets the top 5
-chunks, which is why answers score better than hit@1.
+Retrieval hits are scored per policy **document** (does an expected policy
+appear first, or in the top 3?). That is looser than what the answer step
+needs, which is the right section, so the grounded-answer eval is the more
+meaningful number. The answer step reads the top 5 chunks.
 
 **The caveat.** One author wrote the policies, the questions, and the expected
 answers. The questions are paraphrased on purpose, but they were written by
 someone who knows the policy wording, so these numbers are optimistic. Real
-customer questions would be the honest test. Also, the agent eval was last
-run before voice and cost guards were added. The unit tests cover those, and
-both were checked by hand in the live app.
+customer questions would be the honest test. The agent eval was last run
+before voice and cost guards were added. The unit tests do not cover budget
+accounting or voice tool calls; those were checked by hand.
 
 ## Trade-offs and known limits
 
@@ -228,11 +236,23 @@ both were checked by hand in the live app.
   the policy text generated from it.
 - **Duplicate protection is per conversation**, so a reviewer can replay a
   scenario in a new conversation. A real system would make it global.
+- **Support tickets are mock.** A ticket gets a reference number, but it is not
+  stored and no email is sent, although the agent mentions a follow-up.
+- **Identity checks are demo grade.** A customer ID plus a name is weak proof,
+  the 3-attempt lockout resets in a new conversation, and the session id is a
+  bearer token (a random UUID).
+- **The chat lock has a gap.** A chat turn loads the session just before it
+  takes the lock, so parallel requests can act on stale state, for example
+  the failed-verification count. The load belongs inside the lock, as the
+  voice endpoints already do.
 - **Single backend process.** The per-session lock and the rate limiter are in
   memory. More than one instance would need `SELECT ... FOR UPDATE` for
   sessions and Redis or Postgres for rate limits.
-- **The IP rate limit is a speed bump.** `X-Forwarded-For` can be spoofed. The
-  daily cap is what actually protects the key.
+- **The spending limits are not airtight.** `X-Forwarded-For` can be spoofed,
+  and budget checks run before a turn, so concurrent turns can overshoot. Voice
+  audio goes straight to OpenAI and the hang-up timer is in the browser, so a
+  modified client could exceed its $0.25 reserve. The spending limit on the
+  OpenAI key is the final ceiling.
 - **Dev and production share one database.** Local development points at the
   hosted database. This is acceptable for a take-home but wrong for a real
   service: a schema change tested locally reaches production before review,
