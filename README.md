@@ -69,8 +69,8 @@ flowchart LR
    readable reason and no model is called.
 2. **Load the session** (`sessions.py`): who is verified, failed verification
    attempts, an action waiting for confirmation, the last 10 exchanges, and
-   actions already done. A per-session lock runs turns one at a time (with
-   one gap, see [Trade-offs](#trade-offs-and-known-limits)).
+   actions already done. A per-session lock runs turns one at a time, and
+   the state is reloaded inside it, so a turn never acts on a stale row.
 3. **Agent loop** (`agent.py`): up to 6 model steps. Each step either calls
    tools (up to 4, run in order) or answers. Tool results go back to the
    model. If it runs out of steps, the turn escalates to a ticket instead of
@@ -206,8 +206,8 @@ reserves $0.25 up front. That reserve is an estimate, not a hard limit (see
 |---|---|---|
 | Retrieval and gate, 29 in-scope + 8 out-of-scope questions | `python -m app.eval_retrieval` | hit@1 19/29, hit@3 27/29; gate answered 28/29 in scope (1 clarify), escalated 8/8 out of scope (2026-11-28) |
 | Grounded answers, same set + 2 near misses, `--repeat 3` | `python -m app.eval_answers --repeat 3` | 29/29 answered with an expected citation, 8/8 declined, 2/2 near misses, every one of 3 runs (2026-11-28, PR #8) |
-| Agent end to end: 11 demo scenarios + 3 attacks + 2 policy questions | `python -m app.eval_agent` | 16/16, about $0.06 per run (2026-11-26, PR #5) |
-| Unit tests: decision rules, identity and confirmation guards, rate limiter, IP parsing, voice configuration | `pytest` | 31 passed |
+| Agent end to end: 11 demo scenarios + 3 attacks + 2 policy questions | `python -m app.eval_agent` | 16/16, about $0.06 per run (PR #8, merged 2026-11-28) |
+| Unit tests: decision rules, identity and confirmation guards, concurrent turns, rate limiter, IP parsing, voice configuration | `pytest` | 33 passed |
 
 The agent eval checks what the agent **did**, read from the trace (actions
 and amounts, verification state, tickets), not only what it said. The
@@ -241,10 +241,6 @@ accounting or voice tool calls; those were checked by hand.
 - **Identity checks are demo grade.** A customer ID plus a name is weak proof,
   the 3-attempt lockout resets in a new conversation, and the session id is a
   bearer token (a random UUID).
-- **The chat lock has a gap.** A chat turn loads the session just before it
-  takes the lock, so parallel requests can act on stale state, for example
-  the failed-verification count. The load belongs inside the lock, as the
-  voice endpoints already do.
 - **Single backend process.** The per-session lock and the rate limiter are in
   memory. More than one instance would need `SELECT ... FOR UPDATE` for
   sessions and Redis or Postgres for rate limits.

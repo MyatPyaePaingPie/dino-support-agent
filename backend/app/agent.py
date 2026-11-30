@@ -89,6 +89,9 @@ async def run_turn(session_id: str | None, user_text: str, channel: str = "chat"
             sess = await sessions.load_or_create(conn, session_id)
             yield {"type": "session", "session_id": sess.id}
             async with sessions.lock(sess.id):
+                # Reload inside the lock: another turn may have committed
+                # while this one waited, and the row read above is then stale.
+                sess = await sessions.find(conn, sess.id) or sess
                 sess.turn += 1
                 ctx = tools.TurnContext(conn, sess)
                 past = await sessions.history(conn, sess.id)
