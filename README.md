@@ -207,7 +207,7 @@ reserves $0.25 up front. That reserve is an estimate, not a hard limit (see
 | Retrieval and gate, 29 in-scope + 8 out-of-scope questions | `python -m app.eval_retrieval` | hit@1 19/29, hit@3 27/29; gate answered 28/29 in scope (1 clarify), escalated 8/8 out of scope (2026-11-28) |
 | Grounded answers, same set + 2 near misses, `--repeat 3` | `python -m app.eval_answers --repeat 3` | 29/29 answered with an expected citation, 8/8 declined, 2/2 near misses, every one of 3 runs (2026-11-28, PR #8) |
 | Agent end to end: 11 demo scenarios + 3 attacks + 2 policy questions | `python -m app.eval_agent` | 16/16, about $0.06 per run (PR #8, merged 2026-11-28) |
-| Unit tests: decision rules, identity and confirmation guards, concurrent turns, tool failures, rate limiter, IP parsing, voice configuration | `pytest` | 41 passed |
+| Unit tests: decision rules, identity and confirmation guards, concurrent turns, tool failures, rate limiter, IP parsing, voice configuration | `pytest` | 44 passed |
 
 The agent eval checks what the agent **did**, read from the trace (actions
 and amounts, verification state, tickets), not only what it said. The

@@ -8,7 +8,7 @@ import psycopg
 import pytest
 from pydantic import ValidationError
 
-from app import main, sessions, tools
+from app import agent, main, sessions, tools
 
 SID = "11111111-2222-4333-8444-abcdefabcdef"
 
@@ -103,3 +103,25 @@ def test_messages_drop_characters_postgres_cannot_store():
     assert main.ChatRequest(message="a\x00b\ud83ec").message == "abc"
     with pytest.raises(ValidationError):
         main.ChatRequest(message="\x00")
+
+
+def _checked(reply, *history, ctx=None):
+    ctx = ctx or _ctx()
+    messages = [{"role": "assistant", "content": h} for h in history]
+    return asyncio.run(agent._real_references(reply, ctx, messages, "help")), ctx
+
+
+def test_invented_ticket_becomes_a_real_one():
+    reply, ctx = _checked("Your ticket number is T-3A9C1D.")
+    assert "T-3A9C1D" not in reply and ctx.tickets == [reply[-9:-1]]
+
+
+def test_invented_action_reference_is_withdrawn():
+    reply, ctx = _checked("Your credit CR-ABCDEF is done.")
+    assert reply == agent.NO_REFERENCE_REPLY and not ctx.tickets
+
+
+def test_real_references_and_shipment_ids_pass_through():
+    text = "CR-80312B is done for DD-50001, customer C-1001."
+    reply, _ = _checked(text, "tool said CR-80312B")
+    assert reply == text
