@@ -73,7 +73,8 @@ _locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
 
 def lock(session_id: str) -> asyncio.Lock:
-    return _locks[session_id]
+    # One lock per session however the client writes the UUID (case, dashes).
+    return _locks[_valid_uuid(session_id) or session_id]
 
 
 async def ensure_schema(conn: psycopg.AsyncConnection) -> None:
