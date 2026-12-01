@@ -159,12 +159,13 @@ async def add_message(conn: psycopg.AsyncConnection, session_id: str, turn: int,
 
 
 async def find_action(conn: psycopg.AsyncConnection, session_id: str, kind: str,
-                      shipment_id: str | None) -> dict | None:
+                      shipment_id: str | None, customer_id: str) -> dict | None:
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
             """SELECT kind, shipment_id, amount_usd, reference FROM actions
-               WHERE session_id = %s AND kind = %s AND shipment_id IS NOT DISTINCT FROM %s""",
-            (session_id, kind, shipment_id))
+               WHERE session_id = %s AND kind = %s AND shipment_id IS NOT DISTINCT FROM %s
+                 AND customer_id = %s""",
+            (session_id, kind, shipment_id, customer_id))
         return await cur.fetchone()
 
 

@@ -19,12 +19,12 @@ from __future__ import annotations
 
 import json
 from contextlib import asynccontextmanager
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 
 from . import agent, budget, config, rag, sessions, voice
 
@@ -47,8 +47,16 @@ app.add_middleware(
 )
 
 
+def _storable(v):
+    """Drop what Postgres text cannot hold: NUL bytes and unpaired surrogates."""
+    return v.encode("utf-8", "ignore").decode().replace("\x00", "") if isinstance(v, str) else v
+
+
+Text = Annotated[str, BeforeValidator(_storable)]
+
+
 class ChatRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=2000)
+    message: Text = Field(min_length=1, max_length=2000)
     session_id: str | None = None
     channel: Literal["chat", "voice"] = "chat"
 
@@ -112,7 +120,7 @@ class VoiceToolRequest(BaseModel):
 class VoiceMessageRequest(BaseModel):
     session_id: str
     role: Literal["user", "assistant"]
-    text: str = Field(min_length=1, max_length=4000)
+    text: Text = Field(min_length=1, max_length=4000)
 
 
 @app.post("/voice/session")

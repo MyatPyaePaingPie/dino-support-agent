@@ -77,6 +77,9 @@ def _span_llm(step: int, call: llm.LLMCall) -> dict:
             "note": ", ".join(call.errors)}
 
 
+EMPTY_REPLY = "Sorry, I didn't manage to put an answer together. Could you say that another way?"
+
+
 async def run_turn(session_id: str | None, user_text: str, channel: str = "chat") -> AsyncIterator[dict]:
     started = time.monotonic()
     spans: list[dict] = []
@@ -111,7 +114,7 @@ async def run_turn(session_id: str | None, user_text: str, channel: str = "chat"
                                f"Primary model failed ({', '.join(call.errors)}); using {call.model}."}
                     calls = reply.get("tool_calls") or []
                     if not calls:
-                        final, outcome = reply["content"].strip(), "answered"
+                        final, outcome = reply["content"].strip() or EMPTY_REPLY, "answered"
                         break
                     messages.append(reply)
                     for i, tc in enumerate(calls):
@@ -123,6 +126,8 @@ async def run_turn(session_id: str | None, user_text: str, channel: str = "chat"
                             try:
                                 args = json.loads(tc["function"]["arguments"] or "{}")
                             except json.JSONDecodeError:
+                                args = None
+                            if not isinstance(args, dict):
                                 args = None
                             t = tools.TOOLS.get(name)
                             yield {"type": "tool_start", "id": tc["id"], "tool": name,
