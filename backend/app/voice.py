@@ -94,7 +94,11 @@ def session_config(sess: sessions.Session, past: list[dict], done: list[dict] | 
                 "transcription": {"model": config.REALTIME_TRANSCRIBE_MODEL, "language": "en"},
                 # Server VAD: the model replies when the customer pauses, and
                 # cancels its own reply the moment they start talking again.
-                "turn_detection": {"type": "server_vad", "create_response": True,
+                # threshold 0.7 (default 0.5) and near-field noise reduction:
+                # at the defaults, breathing, typing and room noise cut the
+                # agent off mid-sentence.
+                "noise_reduction": {"type": "near_field"},
+                "turn_detection": {"type": "server_vad", "create_response": True, "threshold": 0.7,
                                    "interrupt_response": True, "silence_duration_ms": 600},
             },
             "output": {"voice": config.REALTIME_VOICE},
