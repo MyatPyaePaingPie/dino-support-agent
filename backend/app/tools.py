@@ -11,7 +11,9 @@ the prompt:
     the record, not taken from the model's reasoning;
   - an action runs only via confirm_action, in a LATER turn than the one
     that proposed it, so the customer has to say yes in their own message;
-  - each shipment gets at most one action of each kind per session.
+  - each shipment gets at most one action of each kind per session, and a
+    contract is cancelled at most once;
+  - a pending action belongs to the customer who proposed it.
 
 The rules mirror data/seed_policies/; each check names its policy section.
 The policy text explains, the code enforces. In a real company the rules
@@ -24,6 +26,7 @@ reviewer can replay a scenario in a fresh conversation.
 from __future__ import annotations
 
 import asyncio
+import logging
 import secrets
 import time
 from dataclasses import dataclass, field
@@ -32,7 +35,9 @@ from typing import Any, Awaitable, Callable
 
 import psycopg
 
-from . import config, data, grounding, sessions
+from . import config, data, grounding, llm, sessions
+
+log = logging.getLogger(__name__)
 
 # --- policy constants (data/seed_policies) ---------------------------------
 
@@ -236,6 +241,7 @@ ACTIONS = {
     "book_shipment": (False, "BK", "new booking"),
     "cancel_contract": (False, "CX", "cancellation"),
 }
+REPEATABLE = {"book_shipment"}  # every other kind happens once per shipment (or per account)
 
 
 def decide(kind: str, c: data.Customer, s: data.Shipment | None, args: dict, now: datetime) -> Decision:
@@ -286,6 +292,8 @@ async def verify_identity(ctx: TurnContext, customer_id: str, name_or_email: str
     c = data.customer(customer_id or "")
     given = " ".join((name_or_email or "").lower().split())
     if c and given in {" ".join(c.name.lower().split()), c.email.lower()}:
+        if sess.verified_customer_id != c.customer_id:
+            sess.pending_action = None  # it belongs to whoever proposed it
         sess.verified_customer_id = c.customer_id
         return ToolResult(True, {"verified": True, "customer_id": c.customer_id, "name": c.name,
                                  "tier": c.tier}, f"Identity verified ({c.customer_id})")
@@ -370,15 +378,17 @@ async def execute_action(ctx: TurnContext, action: str, shipment_id: str | None 
         s = _owned_shipment(ctx, shipment_id)
         if not s:
             return ToolResult(False, {"error": NOT_ON_ACCOUNT}, f"{shipment_id}: not on this account")
-        prior = await sessions.find_action(ctx.conn, ctx.session.id, action, s.shipment_id)
+    target = f" for {s.shipment_id}" if s else ""
+    if action not in REPEATABLE:
+        prior = await sessions.find_action(ctx.conn, ctx.session.id, action, s.shipment_id if s else None,
+                                           c.customer_id)
         if prior:
             return ToolResult(False, {"eligible": False, "reason":
-                                      f"A {label} was already done for {s.shipment_id} "
+                                      f"A {label} was already done{target} "
                                       f"(reference {prior['reference']})."}, f"Already done ({prior['reference']})")
     args = {"new_address": new_address, "illness_with_vet_report": illness_with_vet_report,
             "species": species, "stage": stage}
     d = decide(action, c, s, args, _now())
-    target = f" for {s.shipment_id}" if s else ""
     if not d.eligible:
         ctx.session.pending_action = None
         return ToolResult(True, {"eligible": False, "reason": d.reason}, f"Not eligible: {label}{target}")
@@ -408,7 +418,8 @@ async def confirm_action(ctx: TurnContext) -> ToolResult:
     if p["shipment_id"] and not s:
         sess.pending_action = None
         return ToolResult(False, {"error": NOT_ON_ACCOUNT}, "Shipment no longer on this account")
-    if p["shipment_id"] and await sessions.find_action(ctx.conn, sess.id, p["action"], p["shipment_id"]):
+    if p["action"] not in REPEATABLE and await sessions.find_action(
+            ctx.conn, sess.id, p["action"], p["shipment_id"], c.customer_id):
         sess.pending_action = None
         return ToolResult(False, {"error": "This was already done."}, "Already done")
     d = decide(p["action"], c, s, p["args"], _now())  # the world may have changed since the proposal
@@ -505,9 +516,10 @@ def redacted(name: str, args: dict) -> dict:
 async def run_tool(ctx: TurnContext, name: str, args: dict) -> tuple[ToolResult, int, int]:
     """Run one tool with its guard, a timeout, and one retry.
 
-    Returns (result, latency_ms, attempts). Never raises: a failure becomes
-    an error result the model can explain, so one broken tool cannot crash
-    the turn.
+    Returns (result, latency_ms, attempts). A failure becomes an error result
+    the model can explain, so one broken tool cannot crash the turn. Database
+    errors are the exception: the transaction is no longer usable, so they
+    propagate and the whole turn rolls back.
     """
     t = TOOLS.get(name)
     if t is None:
@@ -525,13 +537,19 @@ async def run_tool(ctx: TurnContext, name: str, args: dict) -> tuple[ToolResult,
                 raise ToolError("simulated outage")
             result = await asyncio.wait_for(t.fn(ctx, **args), timeout)
             return result, int((time.monotonic() - started) * 1000), attempt
-        except (ToolError, asyncio.TimeoutError) as exc:
+        except (ToolError, asyncio.TimeoutError, *llm.TRANSIENT) as exc:
             last = type(exc).__name__ if not str(exc) else str(exc)
             continue
         except TypeError as exc:  # the model sent arguments the tool does not take
             return (ToolResult(False, {"error": f"Bad arguments: {exc}"}, f"{name}: bad arguments"),
                     int((time.monotonic() - started) * 1000), attempt)
+        except psycopg.Error:
+            raise
+        except Exception as exc:  # a bug or a hard outage: no retry, but log it and tell the model
+            log.exception("tool %s failed", name)
+            last = type(exc).__name__
+            break
     return (ToolResult(False, {"error": f"The {name} service is not responding right now ({last}). Tell the "
                                         f"customer and offer to create a support ticket."},
-                       f"{name} failed after a retry ({last})"),
-            int((time.monotonic() - started) * 1000), 2)
+                       f"{name} failed{' after a retry' if attempt > 1 else ''} ({last})"),
+            int((time.monotonic() - started) * 1000), attempt)

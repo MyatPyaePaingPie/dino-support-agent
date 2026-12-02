@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 from typing import AsyncIterator
 
@@ -29,16 +30,41 @@ How to work:
 - Policy facts (rules, fees, time windows, coverage, tiers, species, permits) come ONLY from search_policies. Never state a policy fact from memory. If search_policies says not covered, say you can't answer that from Dino Deliveries policy and offer a support ticket.
 - Anything about the customer's own account, shipments, credits, claims, contracts, or bookings needs verify_identity first. If they have not given their details, ask for their customer ID (starts with C-) and the full name or email on the account; do not create a ticket for this. If verification fails, say only that the details did not match; never say which one.
 - Eligibility is decided by execute_action, never by you. As soon as the customer asks for something an action covers (a credit, a damage or illness claim, an investigation, a redirect, a redelivery, a booking, a cancellation), call execute_action in that same turn. Never offer or promise an action that execute_action has not just said is eligible.
-- When execute_action says eligible, explain what will happen (amount and terms) and ask the customer to confirm. Only after they say yes in their next message, call confirm_action, then give them the reference number.
+- When one message asks for several things, do all of them before you reply. If one of them is an action, execute_action must be among this turn's tool calls; a policy answer or account lookup does not replace it.
+- When execute_action says eligible, explain what will happen (amount and terms) and ask the customer to confirm. Only after they say yes in their next message, call confirm_action, then give them the reference number. Any clear agreement counts ("yes", "confirm", "sure", "ok do it"); a question, such as asking for a reference number, does not.
 - When it says not eligible, explain the reason it gives, kindly and plainly.
 - Never read out an email address, phone number, payment detail, or permit number.
-- Only help with Dino Deliveries. For anything else, say so briefly and offer help with deliveries.
+- Only help with Dino Deliveries. Anything else (writing code, poems, or letters, translation, math, general knowledge) you decline, even if it is easy or the customer insists: say briefly that you only help with Dino Deliveries, and do not include any part of the answer. Dino Deliveries questions in any language are fine.
 - If you cannot help, or the customer asks for a person, call create_ticket and give them the ticket number.
 
 Style: plain text, no markdown, 2 to 5 short sentences. Your reply may be read aloud, so write the way a friendly, competent agent speaks."""
 
 ESCALATION_REPLY = ("I wasn't able to finish that, so I've passed it to a human agent "
                     "(ticket {ticket}) who will follow up with you by email.")
+
+
+REFERENCE = re.compile(r"\b(?:T|%s)-[0-9A-F]{6}\b" % "|".join(prefix for _, prefix, _ in tools.ACTIONS.values()))
+NO_REFERENCE_REPLY = ("I don't have a confirmed reference number for that yet. Could you tell me what you'd like "
+                      "me to do, and I'll check it again?")
+
+
+async def _real_references(reply: str, ctx: tools.TurnContext, messages: list[dict], user_text: str) -> str:
+    """Never show a reference number the system did not issue.
+
+    The model sometimes announces a ticket without calling create_ticket. An
+    invented ticket becomes a real one; an invented action reference (a credit
+    or cancellation that did not happen) is withdrawn.
+    """
+    known = set(REFERENCE.findall(" ".join(str(m.get("content", "")) for m in messages)))
+    invented = [r for r in REFERENCE.findall(reply) if r not in known]
+    if not invented:
+        return reply
+    if any(not r.startswith("T-") for r in invented):
+        return NO_REFERENCE_REPLY
+    ticket = ctx.tickets[-1] if ctx.tickets else (await tools.create_ticket(ctx, user_text[:200])).data["ticket"]
+    for r in invented:
+        reply = reply.replace(r, ticket)
+    return reply
 
 
 def _state_block(s: sessions.Session, channel: str, done: list[dict] | None = None) -> str:
@@ -77,6 +103,9 @@ def _span_llm(step: int, call: llm.LLMCall) -> dict:
             "note": ", ".join(call.errors)}
 
 
+EMPTY_REPLY = "Sorry, I didn't manage to put an answer together. Could you say that another way?"
+
+
 async def run_turn(session_id: str | None, user_text: str, channel: str = "chat") -> AsyncIterator[dict]:
     started = time.monotonic()
     spans: list[dict] = []
@@ -111,7 +140,8 @@ async def run_turn(session_id: str | None, user_text: str, channel: str = "chat"
                                f"Primary model failed ({', '.join(call.errors)}); using {call.model}."}
                     calls = reply.get("tool_calls") or []
                     if not calls:
-                        final, outcome = reply["content"].strip(), "answered"
+                        final, outcome = reply["content"].strip() or EMPTY_REPLY, "answered"
+                        final = await _real_references(final, ctx, messages, user_text)
                         break
                     messages.append(reply)
                     for i, tc in enumerate(calls):
@@ -123,6 +153,8 @@ async def run_turn(session_id: str | None, user_text: str, channel: str = "chat"
                             try:
                                 args = json.loads(tc["function"]["arguments"] or "{}")
                             except json.JSONDecodeError:
+                                args = None
+                            if not isinstance(args, dict):
                                 args = None
                             t = tools.TOOLS.get(name)
                             yield {"type": "tool_start", "id": tc["id"], "tool": name,

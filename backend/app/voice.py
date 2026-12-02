@@ -38,10 +38,12 @@ from . import agent, budget, config, llm, rag, sessions, tools
 VOICE_GRACE_S = 60
 
 VOICE_RULES = """Voice call rules:
-- When the call starts, greet the customer in one short sentence and ask how you can help. If there is earlier conversation below, pick up from it in a few words instead of starting over.
+- When the call starts, greet the customer in one short sentence and ask how you can help. Do not call a tool, and do not reopen an earlier request, until the customer asks for something on this call.
 - You are on a live voice call. Speak in short, natural sentences. Never read out lists of sources, chunk ids, or markdown.
-- Before you call a tool, say a few words first ("Let me check that"), so the customer is not left in silence.
+- When you need a tool, say at most a few words ("Let me check that") and call it in that same reply. Never end a reply on "let me check" without the tool call.
 - When search_policies returns an answer, say that answer in your own words but keep every number, time window, fee, and condition exactly as given. If it says not covered, say you cannot answer that from Dino Deliveries policy.
+- Saying is not doing. "I'll propose that" or "I'll go ahead" counts only if you call the tool in that same reply. When a verified customer asks for a credit, claim, redirect, booking, or cancellation, call execute_action right away (do not search policies first), using a shipment ID they already gave earlier in the call or chat. When it says eligible and they say yes, call confirm_action.
+- A policy answer never decides eligibility: never offer an action from search_policies alone.
 - Customer IDs and shipment IDs are spoken aloud: "C one zero zero one" means C-1001, "D D five zero zero zero one" means DD-50001. Repeat an ID back if you are unsure.
 - If the customer interrupts you, stop and listen."""
 
@@ -65,10 +67,16 @@ def instructions(sess: sessions.Session, past: list[dict], done: list[dict] | No
     A Realtime session is configured once, at mint time, so earlier chat
     turns go in as text: that is how a call picks up where typing left off.
     """
-    parts = [agent.SYSTEM_PROMPT, VOICE_RULES, agent._state_block(sess, "voice", done)]
+    parts = [agent.SYSTEM_PROMPT, VOICE_RULES]
     if past:
         lines = [f"{'Customer' if m['role'] == 'user' else 'You'}: {m['content']}" for m in past]
         parts.append("Conversation so far (earlier in this session, oldest first):\n" + "\n".join(lines))
+    # Last, where the voice model weighs it most: earlier in the prompt it
+    # kept asking verified customers for their ID again.
+    parts.append(agent._state_block(sess, "voice", done))
+    if sess.verified_customer_id:
+        parts.append("This customer is ALREADY verified. Never ask for their customer ID, name, or email again on "
+                     "this call; account tools work now.")
     return "\n\n".join(parts)
 
 
@@ -86,7 +94,11 @@ def session_config(sess: sessions.Session, past: list[dict], done: list[dict] | 
                 "transcription": {"model": config.REALTIME_TRANSCRIBE_MODEL, "language": "en"},
                 # Server VAD: the model replies when the customer pauses, and
                 # cancels its own reply the moment they start talking again.
-                "turn_detection": {"type": "server_vad", "create_response": True,
+                # threshold 0.7 (default 0.5) and near-field noise reduction:
+                # at the defaults, breathing, typing and room noise cut the
+                # agent off mid-sentence.
+                "noise_reduction": {"type": "near_field"},
+                "turn_detection": {"type": "server_vad", "create_response": True, "threshold": 0.7,
                                    "interrupt_response": True, "silence_duration_ms": 600},
             },
             "output": {"voice": config.REALTIME_VOICE},
